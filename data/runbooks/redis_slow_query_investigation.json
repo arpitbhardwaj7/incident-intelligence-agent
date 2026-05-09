@@ -1,0 +1,102 @@
+{
+  "service": "redis",
+  "procedure": "slow_query_investigation",
+  "description": "This runbook provides a detailed procedure for investigating slow queries in Redis when command execution times exceed 10ms and slowlog entries start accumulating.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Slowlog Configuration",
+      "description": "Ensure that the Redis slowlog is properly configured. Check the slow query threshold and confirm that it is set to capture queries taking longer than 10ms. Misconfigurations might lead to unnecessary slowlog entries or incorrect thresholds.",
+      "commands": [
+        "redis-cli config get slowlog-log-slower-than",
+        "redis-cli config get slowlog-max-len"
+      ],
+      "expected_output": "The output should show that the slowlog threshold is set to 10000 microseconds or higher, and max-length is appropriately set.",
+      "escalate_if": "The slowlog threshold is set below 10000 microseconds or the output indicates max length is not sufficient."
+    },
+    {
+      "step_number": 2,
+      "title": "Review Recent Slowlog Entries",
+      "description": "Examine the slowlog to identify which commands are taking longer to execute. This will help you pinpoint specific queries that may be causing performance degradation.",
+      "commands": [
+        "redis-cli slowlog get 10"
+      ],
+      "expected_output": "A list of the last 10 slow log entries, including the command, execution time, and timestamp.",
+      "escalate_if": "The slowlog shows an excessive number of entries or query patterns that are unexpected."
+    },
+    {
+      "step_number": 3,
+      "title": "Analyze Redis Performance Metrics",
+      "description": "Collect Redis performance metrics to evaluate the overall system health. Focus on high latency, memory usage, and CPU metrics that can reveal underlying issues.",
+      "commands": [
+        "redis-cli info stats",
+        "redis-cli info memory"
+      ],
+      "expected_output": "Values for latency, used memory, and CPU usage that indicate normal operation (<10ms latency for most commands).",
+      "escalate_if": "Any performance metrics indicate unusual spikes or consistently high resource usage."
+    },
+    {
+      "step_number": 4,
+      "title": "Check for Blocking Operations",
+      "description": "Investigate if there are any blocking operations like long-running transactions or Lua scripts that may be impacting performance. Blocking commands can significantly slow down response times.",
+      "commands": [
+        "redis-cli --intrinsic-commands",
+        "redis-cli debug tasklist"
+      ],
+      "expected_output": "No commands should be blocking or taking an unusually long time to complete.",
+      "escalate_if": "Any blocking commands are found that are not terminating."
+    },
+    {
+      "step_number": 5,
+      "title": "Review Client Connectivity and Load",
+      "description": "Assess how many clients are connected to the Redis instance and analyze their command patterns. High client load can lead to increased slow query rates.",
+      "commands": [
+        "redis-cli client list",
+        "redis-cli info clients"
+      ],
+      "expected_output": "A reasonable number of client connections with no clients showing extreme usage patterns.",
+      "escalate_if": "More than expected client connections or high command rates per client."
+    },
+    {
+      "step_number": 6,
+      "title": "Examine Resource Allocation",
+      "description": "Evaluate the underlying infrastructure where Redis is hosted. Check if the allocated CPU and memory resources are sufficient to handle the current load, especially during peak times.",
+      "commands": [
+        "kubectl top pod <redis-pod-name>",
+        "docker stats <redis-container-name>"
+      ],
+      "expected_output": "CPU and memory usage should be within limits; no resource bottlenecks observed.",
+      "escalate_if": "Resources are consistently maxed out or approaching limits."
+    },
+    {
+      "step_number": 7,
+      "title": "Identify and Optimize Hot Keys",
+      "description": "Look for any keys that are being accessed more frequently than others, leading to increased latencies. Consider optimizing the data model or caching strategies to reduce the load.",
+      "commands": [
+        "redis-cli --bigkeys"
+      ],
+      "expected_output": "Output should identify keys that are disproportionately large or frequently accessed.",
+      "escalate_if": "Found hot keys that are significantly impacting performance without an immediate optimization strategy."
+    },
+    {
+      "step_number": 8,
+      "title": "Implement Performance Tuning",
+      "description": "Based on the findings from previous steps, implement relevant performance tuning measures, such as adjusting Redis configuration parameters or optimizing slow commands.",
+      "commands": [
+        "redis-cli config set <parameter> <value>"
+      ],
+      "expected_output": "Changes should be successful with confirmations from Redis, and ideally, you'd also see improvements in query times.",
+      "escalate_if": "Any changes do not take effect or do not yield improvements as expected."
+    },
+    {
+      "step_number": 9,
+      "title": "Monitor Changes and Results",
+      "description": "Continue to monitor Redis performance after implementing changes for some time. This will verify if the adjustments were effective and whether slow queries have been reduced.",
+      "commands": [
+        "redis-cli monitor"
+      ],
+      "expected_output": "An immediate decrease in slowlog entries and overall command execution times.",
+      "escalate_if": "Slowlog entries continue to accumulate with no signs of performance improvement."
+    }
+  ]
+}

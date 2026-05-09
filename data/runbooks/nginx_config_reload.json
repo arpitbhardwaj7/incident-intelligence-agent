@@ -1,0 +1,87 @@
+{
+  "service": "nginx",
+  "procedure": "config_reload",
+  "description": "This runbook covers the procedure for handling failed or problematic Nginx configuration reloads that may cause downtime during deployment.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Current Config Syntax",
+      "description": "Before trying to reload the Nginx configuration, check the current config for syntax errors. This step helps to prevent introducing a faulty configuration that can cause downtime.",
+      "commands": [
+        "nginx -t"
+      ],
+      "expected_output": "nginx: configuration file /etc/nginx/nginx.conf test is successful",
+      "escalate_if": "The output indicates any syntax errors in the configuration."
+    },
+    {
+      "step_number": 2,
+      "title": "Back Up Current Configuration",
+      "description": "Create a backup of the current Nginx configuration files. Having a backup is crucial in case the new configuration fails and you need to revert quickly.",
+      "commands": [
+        "cp -r /etc/nginx /etc/nginx.bak"
+      ],
+      "expected_output": "Backup of /etc/nginx created successfully.",
+      "escalate_if": "The backup command fails or the backup is not created."
+    },
+    {
+      "step_number": 3,
+      "title": "Test New Configuration Changes",
+      "description": "If there are changes in the Nginx configuration, test them without reloading Nginx. This will ensure that any modifications are valid before applying them.",
+      "commands": [
+        "nginx -t -c /path/to/new/nginx.conf"
+      ],
+      "expected_output": "nginx: configuration file /path/to/new/nginx.conf test is successful",
+      "escalate_if": "The output shows syntax errors or warnings."
+    },
+    {
+      "step_number": 4,
+      "title": "Perform Configuration Reload",
+      "description": "After verifying the configuration, reload Nginx to apply the new settings. This is done to make the changes effective without interrupting ongoing connections.",
+      "commands": [
+        "nginx -s reload"
+      ],
+      "expected_output": "Successfully reloaded Nginx.",
+      "escalate_if": "Nginx fails to reload, and no error message indicating the reason is logged."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Nginx Status",
+      "description": "Verify that Nginx is running properly after the reload. It is important to ensure that the service is operational and stable without any errors.",
+      "commands": [
+        "systemctl status nginx"
+      ],
+      "expected_output": "nginx.service - A high performance web server, active (running)",
+      "escalate_if": "Nginx is not running or is in a failed state."
+    },
+    {
+      "step_number": 6,
+      "title": "Review Nginx Error Logs",
+      "description": "If there were issues during the reload, review the Nginx error logs for any clues about what went wrong. This will help in resolving the issue more effectively.",
+      "commands": [
+        "tail -n 50 /var/log/nginx/error.log"
+      ],
+      "expected_output": "No critical errors related to the reload.",
+      "escalate_if": "Error logs indicate significant issues or repetitive errors relating to configurations."
+    },
+    {
+      "step_number": 7,
+      "title": "Rollback Configuration if Needed",
+      "description": "If the reload caused issues or downtime, revert to the previous configuration using the backup. This ensures service availability while troubleshooting the new configuration.",
+      "commands": [
+        "rm -rf /etc/nginx && mv /etc/nginx.bak /etc/nginx"
+      ],
+      "expected_output": "Previous configuration restored successfully.",
+      "escalate_if": "The rollback command fails or the previous configuration cannot be restored."
+    },
+    {
+      "step_number": 8,
+      "title": "Communicate with Stakeholders",
+      "description": "After handling the issue, update all relevant stakeholders about the situation, including actions taken and the current status. Communication is vital to keep everyone informed and manage expectations.",
+      "commands": [
+        "echo 'Nginx config reload issues handled, current status: $(systemctl is-active nginx)' | mail -s 'Nginx Status Update' team@example.com"
+      ],
+      "expected_output": "Email sent to stakeholders successfully.",
+      "escalate_if": "Email fails to send or communication does not reach the stakeholders."
+    }
+  ]
+}

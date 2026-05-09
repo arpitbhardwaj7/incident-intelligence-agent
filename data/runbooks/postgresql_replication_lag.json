@@ -1,0 +1,81 @@
+{
+  "service": "postgresql",
+  "procedure": "replication_lag",
+  "description": "This runbook outlines procedures to address PostgreSQL streaming replication lag exceeding 60 seconds and WAL sender/receiver mismatches.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Replication Status",
+      "description": "Start by checking the current replication status to identify the lag and assess the streaming replication health. Use the 'pg_stat_replication' view to gather this information, particularly focusing on the 'pg_last_wal_receive_lsn' and 'pg_last_wal_replay_lsn' fields.",
+      "commands": [
+        "psql -c \"SELECT state, sync_state, sent_lsn, replay_lsn, pg_current_wal_lsn() - pg_last_wal_replay_lsn(c) AS lag FROM pg_stat_replication;\""
+      ],
+      "expected_output": "You should see the replication state, sync state, and a lag time of more than 60 seconds.",
+      "escalate_if": "Replication lag is greater than 60 seconds."
+    },
+    {
+      "step_number": 2,
+      "title": "Investigate Network Connectivity",
+      "description": "Check the network connectivity between the primary and replica databases. Latency or network interruptions can cause delays in WAL sending. Use 'ping' or 'traceroute' to assess connectivity.",
+      "commands": [
+        "ping <replica_ip>",
+        "traceroute <replica_ip>"
+      ],
+      "expected_output": "Successful ping response and expected route with low latency to the replica database.",
+      "escalate_if": "High latency, packet loss, or no response from the replica."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Disk Space on Replica",
+      "description": "Ensure that the replica server has sufficient disk space available for WAL files. A lack of disk space can prevent the application of WAL files, leading to replication lag. Use 'df -h' to check disk usage.",
+      "commands": [
+        "ssh <replica_user>@<replica_ip> df -h"
+      ],
+      "expected_output": "Check that the filesystem containing PostgreSQL data has sufficient free space (ideally >20%).",
+      "escalate_if": "Any volume is near or at capacity (e.g., <10% free space)."
+    },
+    {
+      "step_number": 4,
+      "title": "Verify PostgreSQL Configuration",
+      "description": "Check the PostgreSQL configuration parameters related to replication, such as 'wal_level', 'max_wal_senders', and 'wal_keep_segments'. Inconsistencies in these configurations might cause replication issues.",
+      "commands": [
+        "psql -c \"SHOW wal_level;\"",
+        "psql -c \"SHOW max_wal_senders;\"",
+        "psql -c \"SHOW wal_keep_segments;\""
+      ],
+      "expected_output": "Ensure that wal_level is set to 'replica', max_wal_senders is adequately set, and wal_keep_segments is greater than the estimated number of segments in use.",
+      "escalate_if": "Any of the parameters are not set correctly for replication."
+    },
+    {
+      "step_number": 5,
+      "title": "Investigate Logs for Errors",
+      "description": "Review PostgreSQL logs on both the primary and the replica to look for any errors or warnings related to replication. Specific issues could provide guidance on what is deeply affecting replication.",
+      "commands": [
+        "cat /var/log/postgresql/postgresql-*.log | grep ERROR",
+        "cat /var/log/postgresql/postgresql-*.log | grep WARNING"
+      ],
+      "expected_output": "Check for replication-related errors or warnings that might indicate configuration or connection issues.",
+      "escalate_if": "Critical errors or warnings related to replication are present in the logs."
+    },
+    {
+      "step_number": 6,
+      "title": "Restart PostgreSQL on Replica",
+      "description": "If all checks are in order and issues persist, consider restarting the PostgreSQL service on the replica. This can potentially resolve temporary glitches causing lag. Be sure to communicate the planned downtime.",
+      "commands": [
+        "ssh <replica_user>@<replica_ip> sudo systemctl restart postgresql"
+      ],
+      "expected_output": "PostgreSQL service on the replica restarts without issues, and you get confirmation.",
+      "escalate_if": "The PostgreSQL service fails to restart or continues to show lag after restarting."
+    },
+    {
+      "step_number": 7,
+      "title": "Monitor Replication Lag",
+      "description": "After following the above steps, continuously monitor the replication lag to confirm that it returns to acceptable levels. You can use the same SQL command from Step 1 to monitor lag status.",
+      "commands": [
+        "watch -n 10 psql -c \"SELECT pg_current_wal_lsn() - pg_last_wal_replay_lsn(c) AS lag FROM pg_stat_replication;\""
+      ],
+      "expected_output": "Replication lag should decrease to under 60 seconds and stabilize.",
+      "escalate_if": "Lag does not improve within a reasonable timeframe (e.g., 5-10 minutes)."
+    }
+  ]
+}

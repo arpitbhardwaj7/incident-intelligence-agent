@@ -1,0 +1,87 @@
+{
+  "service": "kubernetes",
+  "procedure": "hpa_not_scaling",
+  "description": "This runbook covers troubleshooting steps for when the Horizontal Pod Autoscaler (HPA) in Kubernetes does not scale pods despite high CPU or memory metrics.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check HPA Configuration",
+      "description": "Start by reviewing the Horizontal Pod Autoscaler configuration to verify that it has been set up with the correct target metrics and minimum/maximum replica counts. Ensure that the HPA is monitoring the expected resource and that the thresholds are configured appropriately.",
+      "commands": [
+        "kubectl get hpa -o yaml"
+      ],
+      "expected_output": "The HPA configuration should show the correct target CPU/memory utilization and the defined min/max replica counts.",
+      "escalate_if": "Configuration is incorrect or missing expected settings."
+    },
+    {
+      "step_number": 2,
+      "title": "Verify Metrics Server Status",
+      "description": "Check if the Kubernetes metrics server is running and properly collecting metrics. The HPA relies on the metrics from this server to decide when to scale pods up or down.",
+      "commands": [
+        "kubectl get pods -n kube-system | grep metrics-server"
+      ],
+      "expected_output": "metrics-server pod should be running and in the 'Running' state.",
+      "escalate_if": "metrics-server pod is not running or in a crash loop."
+    },
+    {
+      "step_number": 3,
+      "title": "Inspect Resource Metrics",
+      "description": "Use the following command to check the current CPU/Memory metrics for the pods managed by the HPA. This will confirm whether resource usage is indeed high as expected.",
+      "commands": [
+        "kubectl top pods --namespace <your-namespace>"
+      ],
+      "expected_output": "The output should display CPU and memory usage; verify that they meet or exceed the HPA trigger thresholds.",
+      "escalate_if": "The metrics do not show high usage as expected."
+    },
+    {
+      "step_number": 4,
+      "title": "Review HPA Events",
+      "description": "Check for events related to the HPA that might indicate why it is not scaling. Look for any warning or error messages that could suggest issues.",
+      "commands": [
+        "kubectl describe hpa <your-hpa-name> --namespace <your-namespace>"
+      ],
+      "expected_output": "Any events should indicate a successful operation or give clear reasons for scaling constraints.",
+      "escalate_if": "The events show continuous errors or blocking conditions."
+    },
+    {
+      "step_number": 5,
+      "title": "Validate Pod Readiness",
+      "description": "Make sure the pods are ready and available for scaling. If a pod is not in a 'Ready' state, HPA will not scale up even if demand is high.",
+      "commands": [
+        "kubectl get pods --namespace <your-namespace> -o wide"
+      ],
+      "expected_output": "Pods should show 'STATUS' as 'Running' and 'READY' should indicate the expected number of replicas.",
+      "escalate_if": "One or more pods are not ready."
+    },
+    {
+      "step_number": 6,
+      "title": "Check Resource Quotas",
+      "description": "Inspect the namespace resource quotas which could be preventing the HPA from scaling up due to insufficient resources being available in the cluster.",
+      "commands": [
+        "kubectl get resourcequota --namespace <your-namespace>"
+      ],
+      "expected_output": "No resource quota should be hitting the limits that would prevent scaling.",
+      "escalate_if": "Resource quotas are limiting the scale operations."
+    },
+    {
+      "step_number": 7,
+      "title": "Inspect Cluster Resources",
+      "description": "Assess the overall node and cluster status to ensure there are sufficient resources available for new pods. Lack of CPU or memory at the node level can prevent scaling.",
+      "commands": [
+        "kubectl describe nodes"
+      ],
+      "expected_output": "Nodes should have sufficient allocatable resources for the HPA to scale up.",
+      "escalate_if": "Nodes are running out of resources significantly."
+    },
+    {
+      "step_number": 8,
+      "title": "Check Logs for Issues",
+      "description": "Review the logs of the deployment and HPA controller to identify any hidden issues that may be affecting scaling. This can provide troubleshooting insights beyond metrics.",
+      "commands": [
+        "kubectl logs <your-hpa-controller-pod> -n kube-system"
+      ],
+      "expected_output": "Logs show no critical errors related to scaling.",
+      "escalate_if": "Logs contain errors or crash reports related to HPA operations."
+    }
+  ]
+}

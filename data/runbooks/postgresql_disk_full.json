@@ -1,0 +1,82 @@
+{
+  "service": "postgresql",
+  "procedure": "disk_full",
+  "description": "This runbook outlines steps to take when the PostgreSQL data directory or WAL partition approaches 100% disk usage.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Disk Usage",
+      "description": "Verify the current disk usage of the PostgreSQL data directory and WAL partition. This helps understand how close you are to reaching the limit and identify which partition is affected.",
+      "commands": [
+        "df -h /var/lib/postgresql/data",
+        "df -h /var/lib/postgresql/wal"
+      ],
+      "expected_output": "Disk usage for either partition is below 90%.",
+      "escalate_if": "Disk usage exceeds 90%; further action is necessary."
+    },
+    {
+      "step_number": 2,
+      "title": "Identify Large Table Sizes",
+      "description": "List the largest tables in the database to identify if specific tables are consuming excessive disk space. This will help in deciding whether to archive or truncate datasets.",
+      "commands": [
+        "psql -c \"SELECT tablename, pg_size_pretty(pg_total_relation_size(tablename)) AS size FROM pg_tables WHERE schemaname='public' ORDER BY pg_total_relation_size(tablename) DESC LIMIT 10;\""
+      ],
+      "expected_output": "A list of the 10 largest tables and their respective sizes.",
+      "escalate_if": "Unable to query the database or no relevant tables are listed."
+    },
+    {
+      "step_number": 3,
+      "title": "Clean Up Unused WAL Files",
+      "description": "Remove old WAL files that are no longer needed. This can free up significant space, especially on the WAL partition. Ensure that you have backups and that no replication or PITR (point-in-time recovery) is at risk.",
+      "commands": [
+        "pg_archivecleanup /var/lib/postgresql/wal old_wal_file_name",
+        "find /var/lib/postgresql/wal -type f -mtime +7 -exec rm {} \\;"
+      ],
+      "expected_output": "Old WAL files successfully removed.",
+      "escalate_if": "WAL files are not being deleted, or an error occurs."
+    },
+    {
+      "step_number": 4,
+      "title": "Vacuum Tables",
+      "description": "Run vacuum on large tables to reclaim disk space. Vacuuming helps to remove dead tuples and mitigate disk bloat. Consider using 'VACUUM FULL' for tables that need aggressive space reclamation, albeit at a higher resource cost.",
+      "commands": [
+        "psql -c \"VACUUM (VERBOSE) large_table_name;\"",
+        "psql -c \"VACUUM FULL;\""
+      ],
+      "expected_output": "Vacuum completes successfully with reduced table size.",
+      "escalate_if": "Vacuum fails or does not significantly reduce disk usage."
+    },
+    {
+      "step_number": 5,
+      "title": "Archive Old Data",
+      "description": "Move old and less frequently accessed data to a separate archive table or database to free up space in the primary database. This reduces the size of the working dataset and improves performance.",
+      "commands": [
+        "psql -c \"INSERT INTO archive_table SELECT * FROM main_table WHERE created_at < NOW() - INTERVAL '1 year';\"",
+        "psql -c \"DELETE FROM main_table WHERE created_at < NOW() - INTERVAL '1 year';\""
+      ],
+      "expected_output": "Data successfully archived and deleted from the main table.",
+      "escalate_if": "Archiving fails or no space is released."
+    },
+    {
+      "step_number": 6,
+      "title": "Increase Disk Space",
+      "description": "If the disk usage is still critical after cleanup efforts, consider extending the disk space for the data directory or WAL partition. This may involve coordination with infrastructure teams.",
+      "commands": [
+        "sudo growpart /dev/sda 1",
+        "sudo resize2fs /dev/sda1"
+      ],
+      "expected_output": "Disk space increased successfully.",
+      "escalate_if": "Unable to increase disk space or errors occur during resizing."
+    },
+    {
+      "step_number": 7,
+      "title": "Monitor Disk Usage",
+      "description": "Set up monitoring for disk usage to receive alerts before reaching critical levels again. This ensures proactive measures can be taken in the future.",
+      "commands": [
+        "echo '*/5 * * * * df -h /var/lib/postgresql/data | mail -s \"Disk Usage Alert\" admin@example.com' | crontab -"
+      ],
+      "expected_output": "Monitoring successfully set up with alert system in place.",
+      "escalate_if": "Monitoring not configured, or an error occurs."
+    }
+  ]
+}

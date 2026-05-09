@@ -1,0 +1,99 @@
+{
+  "service": "nginx",
+  "procedure": "high_latency_investigation",
+  "description": "This runbook outlines the steps to investigate high latency issues with Nginx upstream response times exceeding 500ms and the observation of request queuing.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Nginx Access Logs",
+      "description": "Start by examining the Nginx access logs to identify patterns in the requests that may correlate with high latency. Look for specific URIs that consistently show high latency to help narrow down the issue.",
+      "commands": [
+        "tail -n 100 /var/log/nginx/access.log | awk '{print $7}' | sort | uniq -c | sort -nr | head -n 10"
+      ],
+      "expected_output": "A list of the top 10 URIs being accessed, along with their counts.",
+      "escalate_if": "The logs show no sign of patterns and latency persists."
+    },
+    {
+      "step_number": 2,
+      "title": "Check Nginx Error Logs",
+      "description": "Check the Nginx error logs for any recent errors or warnings that may be indicative of upstream communication issues or misconfigurations. This can help clarify whether the latency is due to application errors.",
+      "commands": [
+        "grep -i 'error' /var/log/nginx/error.log | tail -n 50"
+      ],
+      "expected_output": "Recent entries in the error log that do not indicate upstream errors.",
+      "escalate_if": "There are multiple recent errors related to upstream services."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Upstream Health",
+      "description": "Ensure that the upstream servers that Nginx is communicating with are healthy and responsive. Use curl to send requests directly to the upstream endpoints and measure their response times.",
+      "commands": [
+        "curl -o /dev/null -s -w '%{http_code} %{time_starttransfer}' http://upstream_service_endpoint"
+      ],
+      "expected_output": "HTTP response code 200 and response time below 500 ms.",
+      "escalate_if": "Upstream response times consistently exceed 500 ms."
+    },
+    {
+      "step_number": 4,
+      "title": "Analyze CPU and Memory Usage",
+      "description": "Investigate the resource usage of the Nginx server to determine if high CPU or memory usage is contributing to latency. High resource utilization can lead to slower response times.",
+      "commands": [
+        "top -b -n 1 | grep nginx",
+        "free -m"
+      ],
+      "expected_output": "Nginx processes show normal CPU and memory usage.",
+      "escalate_if": "CPU usage is consistently above 80% or memory usage is critically low."
+    },
+    {
+      "step_number": 5,
+      "title": "Review Nginx Configuration",
+      "description": "Inspect the Nginx configuration for potential bottlenecks such as inappropriate timeout settings or connection configurations that may hinder performance under load.",
+      "commands": [
+        "nginx -T | less"
+      ],
+      "expected_output": "Configuration does not contain anomalies or misconfigurations.",
+      "escalate_if": "Configuration settings appear incorrectly set or values are unusually low/high."
+    },
+    {
+      "step_number": 6,
+      "title": "Check for Rate Limiting",
+      "description": "Verify if any rate limiting or throttling configurations are causing the request queuing. These settings could impact performance and cause higher latencies during peak traffic.",
+      "commands": [
+        "grep -i 'limit_req' /etc/nginx/nginx.conf"
+      ],
+      "expected_output": "No rate limiting configurations are causing undesired effects.",
+      "escalate_if": "Unexpected rate limiting settings are detected."
+    },
+    {
+      "step_number": 7,
+      "title": "Inspect Network Latency",
+      "description": "Use tools like `ping` and `mtr` to check for network latency between Nginx and upstream servers. High latency can significantly impact response times.",
+      "commands": [
+        "ping -c 5 upstream_server_ip",
+        "mtr -r -c 100 upstream_server_ip"
+      ],
+      "expected_output": "Ping response times are low, and MTR does not show significant packet loss.",
+      "escalate_if": "High latency and/or packet loss observed."
+    },
+    {
+      "step_number": 8,
+      "title": "Monitor Queue Metrics",
+      "description": "Utilize Nginx status metrics (if configured with the `ngx_http_stub_status_module`) to analyze request queuing and active connections. Identify if the queues are consistently high leading to latency.",
+      "commands": [
+        "curl http://localhost/status"
+      ],
+      "expected_output": "Low number of active and waiting connections.",
+      "escalate_if": "Request queues are consistently high."
+    },
+    {
+      "step_number": 9,
+      "title": "Restart Nginx Service",
+      "description": "If all checks are completed and the issue persists, consider safely restarting the Nginx service as a last resort to clear potential possible stale connections. Ensure to inform teams involved.",
+      "commands": [
+        "sudo systemctl restart nginx"
+      ],
+      "expected_output": "Nginx restarts without issues and begins to process requests normally.",
+      "escalate_if": "Nginx fails to restart or issue persists after restarting."
+    }
+  ]
+}

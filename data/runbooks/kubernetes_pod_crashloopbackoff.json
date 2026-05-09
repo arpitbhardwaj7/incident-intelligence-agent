@@ -1,0 +1,97 @@
+{
+  "service": "kubernetes",
+  "procedure": "pod_crashloopbackoff",
+  "description": "This runbook outlines the steps to troubleshoot and resolve issues related to Kubernetes pods in a CrashLoopBackOff state.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Identify the Problematic Pod",
+      "description": "To understand which pod is experiencing issues, start by using the 'kubectl get pods' command. This will list all pods along with their statuses, allowing you to identify which has 'CrashLoopBackOff' status.",
+      "commands": [
+        "kubectl get pods --all-namespaces"
+      ],
+      "expected_output": "The output will include a list of pods, with at least one pod showing 'CrashLoopBackOff' in the STATUS column.",
+      "escalate_if": "No pods are found, or the 'CrashLoopBackOff' pod is not identifiable."
+    },
+    {
+      "step_number": 2,
+      "title": "Describe the Pod for Detailed Logs",
+      "description": "Use 'kubectl describe pod' to get detailed information about the pod, including events, which may indicate why the container is crashing. This will help you pinpoint issues such as failed liveness probes or insufficient resources.",
+      "commands": [
+        "kubectl describe pod <pod-name> -n <namespace>"
+      ],
+      "expected_output": "The command output will include detailed information about the pod, including events and resource usage that may point to the underlying issue.",
+      "escalate_if": "The relevant events or reasoning for the CrashLoopBackOff are not apparent from the output."
+    },
+    {
+      "step_number": 3,
+      "title": "Check the Pod Logs",
+      "description": "Review the logs of the crashing pod using 'kubectl logs'. This command will help you understand what the container was doing before it crashed, and may reveal exceptions or misconfigurations.",
+      "commands": [
+        "kubectl logs <pod-name> -n <namespace> --previous"
+      ],
+      "expected_output": "You should see the logs from the previous container run, potentially indicating errors or warnings preceding the crash.",
+      "escalate_if": "Logs do not provide useful information, or the crash occurs immediately after startup with no log output."
+    },
+    {
+      "step_number": 4,
+      "title": "Verify Container Configuration",
+      "description": "Check the container specifications in the pod's YAML configuration for issues such as incorrect environment variables, invalid image names, or configuration errors. This step ensures that the pod is set up correctly to run.",
+      "commands": [
+        "kubectl get pod <pod-name> -n <namespace> -o yaml"
+      ],
+      "expected_output": "The command should return the complete YAML configuration for the pod, allowing you to verify its settings.",
+      "escalate_if": "Configuration appears correct but the pod still fails or logs do not suggest a configuration problem."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Node Resource Availability",
+      "description": "Sometimes pods fail due to lack of resources (CPU, memory) on the nodes. Use 'kubectl top nodes' and 'kubectl top pods' to check if the node where the pod is scheduled has adequate resources.",
+      "commands": [
+        "kubectl top nodes",
+        "kubectl top pods -n <namespace>"
+      ],
+      "expected_output": "Node and pod resource usage metrics should be displayed, showing available CPU and memory resources.",
+      "escalate_if": "Resource exhaustion is evident, impacting other services, or no resources are available to restart the pod."
+    },
+    {
+      "step_number": 6,
+      "title": "Review Health Checks",
+      "description": "Inspect the liveness and readiness probes defined for the pod. If these are misconfigured, they may cause the pod to become unhealthy and repeatedly restart. Adjust any problematic settings based on the application\u2019s requirements.",
+      "commands": [
+        "kubectl get pod <pod-name> -n <namespace> -o json | jq '.spec.containers[].livenessProbe, .spec.containers[].readinessProbe'"
+      ],
+      "expected_output": "The command should return the configuration of the health checks, which you can review for correctness.",
+      "escalate_if": "If health checks cannot be modified or upon verification, they are needed but still misconfigured."
+    },
+    {
+      "step_number": 7,
+      "title": "Redeploy or Restart Pod",
+      "description": "If necessary, redeploy the pod or restart it to apply changes made. Use 'kubectl delete pod' to delete the existing pod. Kubernetes should automatically recreate the pod based on the ReplicaSet\u2019s configuration.",
+      "commands": [
+        "kubectl delete pod <pod-name> -n <namespace>"
+      ],
+      "expected_output": "The pod should be terminated, and a new pod instance should be created without the 'CrashLoopBackOff' status.",
+      "escalate_if": "New pod enters 'CrashLoopBackOff' again immediately after restart."
+    },
+    {
+      "step_number": 8,
+      "title": "Review Resource Quotas and Limit Ranges",
+      "description": "Check if resource quotas or limit ranges in the namespace are excessively restrictive, preventing successful pod deployment. These constraints may need adjustment to allow the pod to function properly.",
+      "commands": [
+        "kubectl get resourcequotas -n <namespace>",
+        "kubectl get limitranges -n <namespace>"
+      ],
+      "expected_output": "Details about resource quotas and limits should be displayed and should indicate whether they are too restrictive for your use case.",
+      "escalate_if": "Found that resource limits are configured but overly restrictive, blocking pod functionality."
+    },
+    {
+      "step_number": 9,
+      "title": "Consult Team or Documentation",
+      "description": "If the issue remains unresolved after following the steps above, consult team members or refer to Kubernetes documentation and community resources for support. Expand the knowledge base if required.",
+      "commands": [],
+      "expected_output": "Collaborative troubleshooting results in a resolution approach or documentation entry for future reference.",
+      "escalate_if": "No resolution or potential solutions are available from internal resources or documentation."
+    }
+  ]
+}

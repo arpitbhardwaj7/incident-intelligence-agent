@@ -1,0 +1,89 @@
+{
+  "service": "kubernetes",
+  "procedure": "node_not_ready",
+  "description": "This runbook outlines steps to diagnose and resolve Kubernetes nodes in the NotReady state, affecting pod evictions and scheduling.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Node Status",
+      "description": "Start by verifying the status of the nodes in your Kubernetes cluster. This helps identify which node(s) are in a NotReady state.",
+      "commands": [
+        "kubectl get nodes"
+      ],
+      "expected_output": "The list of nodes with their statuses, highlighting which nodes are in the NotReady state.",
+      "escalate_if": "Nodes remain in NotReady state without clear reasons after the check."
+    },
+    {
+      "step_number": 2,
+      "title": "Describe Node for Details",
+      "description": "Use the describe command on the NotReady node(s) to gather more detailed information about their health and any issues present.",
+      "commands": [
+        "kubectl describe node <node-name>"
+      ],
+      "expected_output": "Information regarding conditions, events, and relevant resource usage for that node.",
+      "escalate_if": "Key error messages are found and can't be resolved on your own."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Node Resource Usage",
+      "description": "Inspect the resource usage on the NotReady node to ensure it is not overloaded. High CPU or memory usage can lead to a NotReady state.",
+      "commands": [
+        "kubectl top node <node-name>"
+      ],
+      "expected_output": "Current CPU and memory usage stats for the specified node.",
+      "escalate_if": "The node is overloaded and requires resource scaling or pod eviction to stabilize."
+    },
+    {
+      "step_number": 4,
+      "title": "Review Kubelet Logs",
+      "description": "Access the Kubelet logs for the affected node to search for any errors or issues reported by the Kubelet service.",
+      "commands": [
+        "journalctl -u kubelet -n 100 --no-pager | grep <node-name>"
+      ],
+      "expected_output": "Log entries that can provide insights into Kubelet's operations and errors related to the NotReady state.",
+      "escalate_if": "Critical errors are found without a clear resolution or strategy."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Network Connectivity",
+      "description": "Ensure that the node has proper network connectivity to other nodes and the control plane, as connectivity issues can cause NotReady states.",
+      "commands": [
+        "ping <control-plane-ip>",
+        "kubectl get pods --all-namespaces -o wide"
+      ],
+      "expected_output": "Successful ping response and a list of pods indicating their node placement.",
+      "escalate_if": "Network issues are found that require further troubleshooting or engineering support."
+    },
+    {
+      "step_number": 6,
+      "title": "Restart Kubelet Service",
+      "description": "In some cases, restarting the Kubelet service can resolve transient issues leading to the NotReady state.",
+      "commands": [
+        "ssh <node-name> sudo systemctl restart kubelet"
+      ],
+      "expected_output": "Successful service restart confirmation without errors.",
+      "escalate_if": "Node remains in NotReady state post-restart."
+    },
+    {
+      "step_number": 7,
+      "title": "Drain and Reboot Node",
+      "description": "If the node is still in a NotReady state, consider draining and rebooting the node to reset its status and redistribute the workloads.",
+      "commands": [
+        "kubectl drain <node-name> --ignore-daemonsets --delete-local-data",
+        "ssh <node-name> sudo reboot"
+      ],
+      "expected_output": "Node is successfully drained, indicating pods have been evicted, followed by a successful reboot.",
+      "escalate_if": "Node still does not return to Ready after rebooting."
+    },
+    {
+      "step_number": 8,
+      "title": "Documentation and Reporting",
+      "description": "After resolving the issue, document the steps taken and any findings. Report the incident to your SRE team for further analysis and future prevention.",
+      "commands": [
+        "echo 'Node <node-name> was in NotReady state due to <reason>' >> /var/log/k8s_node_recovery.log"
+      ],
+      "expected_output": "Documentation of the incident logged successfully.",
+      "escalate_if": "Unable to document findings or if issues recur without known cause."
+    }
+  ]
+}

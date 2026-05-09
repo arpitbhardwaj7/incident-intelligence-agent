@@ -1,0 +1,78 @@
+{
+  "service": "redis",
+  "procedure": "cluster_failover",
+  "description": "This runbook outlines the steps to take when a Redis cluster primary node becomes unreachable and an automatic failover is in progress.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Identify the Unreachable Node",
+      "description": "Check the Redis cluster status to identify which primary node is unreachable. This will help you confirm that the automatic failover process has been triggered correctly.",
+      "commands": [
+        "redis-cli cluster nodes"
+      ],
+      "expected_output": "The output list should include nodes with their roles and health status, indicating which node is unreachable.",
+      "escalate_if": "No unreachable nodes are listed or output is inconsistent."
+    },
+    {
+      "step_number": 2,
+      "title": "Verify Automatic Failover Trigger",
+      "description": "Ensure that the automatic failover process has started. Redis should promote a replica node to become the new primary if configured properly.",
+      "commands": [
+        "redis-cli cluster info"
+      ],
+      "expected_output": "The 'cluster_state' should be 'ok' and the 'cluster_slots_assigned' should reflect the new primary's status.",
+      "escalate_if": "'cluster_state' is not 'ok' or no new primary is evident."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Replication Status",
+      "description": "Confirm that the new primary node is correctly replicating to all other replicas. This ensures data integrity across the cluster.",
+      "commands": [
+        "redis-cli -h <new_primary_host> -p <new_primary_port> info replication"
+      ],
+      "expected_output": "Output shows that the new primary has at least one replica connected with the status of 'connected'.",
+      "escalate_if": "No replicas are listed or they are not in 'connected' status."
+    },
+    {
+      "step_number": 4,
+      "title": "Monitor Cluster Health",
+      "description": "Use the 'cluster info' command to keep monitoring the health and performance of the Redis cluster post-failover to detect any anomalies.",
+      "commands": [
+        "redis-cli cluster health"
+      ],
+      "expected_output": "The health report should indicate all nodes are responsive with no errors in the cluster.",
+      "escalate_if": "Any warnings or errors are reported regarding the cluster health."
+    },
+    {
+      "step_number": 5,
+      "title": "Investigate the Unreachable Node",
+      "description": "Review logs and system health for the previously unreachable primary node to understand why it became unreachable.",
+      "commands": [
+        "journalctl -u redis.service",
+        "redis-cli -h <unreachable_host> -p <unreachable_port> ping"
+      ],
+      "expected_output": "Logs should provide insights into any failures or disconnections, and a 'PONG' should confirm the node is back if reachable.",
+      "escalate_if": "The node does not respond or logs indicate a critical failure."
+    },
+    {
+      "step_number": 6,
+      "title": "Reconfigure the Cluster State",
+      "description": "If the previous primary node is functional, reintroduce it as a replica in the Redis cluster. This maintains redundancy and availability.",
+      "commands": [
+        "redis-cli -h <new_primary_host> -p <new_primary_port> replicaof <replica_host> <replica_port>"
+      ],
+      "expected_output": "The previous primary should be added as a replica with a confirmation message indicating the success of the command.",
+      "escalate_if": "The command fails or the node does not become a recognized replica."
+    },
+    {
+      "step_number": 7,
+      "title": "Document and Review the Incident",
+      "description": "Compile all findings from the incident to analyze the causes and determine preventive measures for future occurrences. This is crucial for continuous improvement.",
+      "commands": [
+        "echo 'Incident report on $(date) - primary node failover' > /var/log/redis_failover_report.txt"
+      ],
+      "expected_output": "A report should be created summarizing the actions taken and their results.",
+      "escalate_if": "Unable to create or access the report file."
+    }
+  ]
+}

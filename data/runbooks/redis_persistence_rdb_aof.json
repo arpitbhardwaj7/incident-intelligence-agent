@@ -1,0 +1,98 @@
+{
+  "service": "redis",
+  "procedure": "persistence_rdb_aof",
+  "description": "This runbook outlines steps to diagnose and remediate Redis persistence issues related to RDB/AOF failures, BGSAVE errors, and disk I/O problems.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Redis Logs",
+      "description": "Begin by inspecting the Redis logs for any error messages related to persistence. These logs can provide insight into any recent BGSAVE failures or AOF rewrite issues. Understanding the logged errors is crucial for debugging the persistence failure.",
+      "commands": [
+        "tail -n 100 /var/log/redis/redis-server.log"
+      ],
+      "expected_output": "Look for entries indicating BGSAVE failures or disk I/O errors.",
+      "escalate_if": "Errors indicate persistent issues without clear resolution."
+    },
+    {
+      "step_number": 2,
+      "title": "Check Available Disk Space",
+      "description": "Verify that there is enough disk space on the volume where Redis data is stored. If the disk is full, Redis will fail BGSAVE and AOF operations. Use standard disk space checking commands to assess available space.",
+      "commands": [
+        "df -h"
+      ],
+      "expected_output": "Ensure there is at least 15% free space on the disk where Redis is configured.",
+      "escalate_if": "Disk usage is at 90% or greater without a plan for cleanup."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Disk I/O Performance",
+      "description": "Monitor the disk I/O performance using tools like `iostat` or `iotop` to identify any bottlenecks. High I/O wait times or slow performance can lead to BGSAVE failures due to timeouts. Understanding I/O metrics can help determine the next steps.",
+      "commands": [
+        "iostat -x 1 10"
+      ],
+      "expected_output": "I/O wait times should be reasonably low (preferably below 10%).",
+      "escalate_if": "Average I/O wait is consistently high, indicating hardware issues."
+    },
+    {
+      "step_number": 4,
+      "title": "Evaluate Redis Configurations",
+      "description": "Inspect the Redis configuration file, focusing on the persistence settings (save, appendonly). Misconfigurations can lead to RDB/AOF failures. Ensure that the settings are appropriate for your workload and environment.",
+      "commands": [
+        "cat /etc/redis/redis.conf | grep -E 'save|appendonly'"
+      ],
+      "expected_output": "Review the configuration and verify it matches operational needs (e.g., correct save intervals).",
+      "escalate_if": "Configuration settings seem suboptimal or conflicting."
+    },
+    {
+      "step_number": 5,
+      "title": "Run a Manual BGSAVE",
+      "description": "Attempt to perform a manual BGSAVE from the Redis CLI to directly observe the behavior. This step will help assess if the issue is intermittent. If the command fails, capture the error message for further investigation.",
+      "commands": [
+        "redis-cli bgsave"
+      ],
+      "expected_output": "Command returns 'Background saving started' without errors.",
+      "escalate_if": "BGSAVE command does not initiate or errors occur."
+    },
+    {
+      "step_number": 6,
+      "title": "Check for Memory Issues",
+      "description": "Run `redis-cli info memory` to review memory usage, as memory pressure can lead to persistence failures. High memory usage may cause Redis to terminate BGSAVE processes. Identifying memory patterns helps in scaling Redis appropriately.",
+      "commands": [
+        "redis-cli info memory"
+      ],
+      "expected_output": "Memory usage should not exceed the configured max memory limit.",
+      "escalate_if": "Memory usage is near or exceeding limits."
+    },
+    {
+      "step_number": 7,
+      "title": "Evaluate System Resource Limits",
+      "description": "Check if your Redis instance is hitting system resource limits such as file descriptors or processes. This can hinder the BGSAVE process if Redis cannot create new processes or file handles.",
+      "commands": [
+        "ulimit -n",
+        "cat /proc/sys/fs/file-max"
+      ],
+      "expected_output": "The maximum number of open files should exceed the current connections to Redis.",
+      "escalate_if": "File descriptor limits are too low for current usage."
+    },
+    {
+      "step_number": 8,
+      "title": "Consider Disk Hardware Issues",
+      "description": "If no issues are found from the previous steps, consider that there may be hardware issues with the disk. Utilize disk checking tools like `smartctl` to perform diagnostics on the disk health.",
+      "commands": [
+        "smartctl -a /dev/sda"
+      ],
+      "expected_output": "Disk health should report no significant errors or warnings.",
+      "escalate_if": "Disk reports errors or SMART tests indicate failing health."
+    },
+    {
+      "step_number": 9,
+      "title": "Restart Redis Service",
+      "description": "If all prior checks appear normal and issues persist, restart the Redis service to clear transient errors. This can sometimes resolve state-related issues that affect persistence.",
+      "commands": [
+        "sudo systemctl restart redis.service"
+      ],
+      "expected_output": "Service restarts successfully \u2013 check status with `systemctl status redis.service`.",
+      "escalate_if": "Redis fails to start or the issue is not resolved after restart."
+    }
+  ]
+}

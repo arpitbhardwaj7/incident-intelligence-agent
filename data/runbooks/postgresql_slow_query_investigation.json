@@ -1,0 +1,67 @@
+{
+  "service": "postgresql",
+  "procedure": "slow_query_investigation",
+  "description": "This runbook guides SREs through the process of investigating slow PostgreSQL queries and addressing issues related to idle transactions.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check pg_stat_activity",
+      "description": "Start by querying the pg_stat_activity table to identify queries that are running slow or are idle in a transaction. This will give you insight into current database activity and help pinpoint troublesome queries that may be causing performance issues.",
+      "commands": [
+        "psql -c \"SELECT pid, usename, state, query, age(clock_timestamp(), query_start) AS query_age FROM pg_stat_activity WHERE state IN ('idle in transaction') OR now() - query_start > interval '1 second';\""
+      ],
+      "expected_output": "You should see a list of queries that are either idle in transaction or taking longer than 1 second to execute.",
+      "escalate_if": "If no queries are returned but performance issues persist, escalate to the database team."
+    },
+    {
+      "step_number": 2,
+      "title": "Identify Blocking Queries",
+      "description": "Determine if there are any blocking queries that may be causing the idle in transaction state. Blocking queries can prevent other transactions from completing, resulting in slow response times.",
+      "commands": [
+        "psql -c \"SELECT blocked_locks.pid AS blocked_pid, blocking_locks.pid AS blocking_pid FROM pg_catalog.pg_locks blocked_locks JOIN pg_catalog.pg_locks blocking_locks ON blocked_locks.locktype = blocking_locks.locktype AND blocked_locks.database IS NOT DISTINCT FROM blocking_locks.database AND blocked_locks.relation IS NOT DISTINCT FROM blocking_locks.relation AND blocked_locks.page IS NOT DISTINCT FROM blocking_locks.page AND blocked_locks.tuple IS NOT DISTINCT FROM blocking_locks.tuple AND blocked_locks.virtualxid IS NOT DISTINCT FROM blocking_locks.virtualxid AND blocked_locks.transactionid IS NOT DISTINCT FROM blocking_locks.transactionid AND blocked_locks.virtualtransaction IS NOT DISTINCT FROM blocking_locks.virtualtransaction AND blocked_locks.pid != blocking_locks.pid WHERE NOT blocked_locks.granted;\""
+      ],
+      "expected_output": "The output should list any blocked queries along with their blocking queries.",
+      "escalate_if": "If blocking queries are identified but cannot be resolved through normal means, escalate to the DBA team."
+    },
+    {
+      "step_number": 3,
+      "title": "Examine Query Plans",
+      "description": "For any identified slow queries, analyze their execution plans to understand how PostgreSQL is executing them. This can help identify any potential optimizations or index usage issues.",
+      "commands": [
+        "psql -c \"EXPLAIN ANALYZE <your_slow_query>;\""
+      ],
+      "expected_output": "You should see a detailed execution plan with actual time statistics for the query.",
+      "escalate_if": "If the plan looks suspicious or poor but optimization is beyond current capabilities, escalate to the performance tuning team."
+    },
+    {
+      "step_number": 4,
+      "title": "Check Transaction Management",
+      "description": "Ensure that transactions are being managed properly in application code. Idle transactions may indicate that application code is not closing transactions as expected, which can lead to performance issues.",
+      "commands": [
+        "psql -c \"SELECT usename, count(*) FROM pg_stat_activity WHERE state = 'idle in transaction' GROUP BY usename;\""
+      ],
+      "expected_output": "This should yield a summary of how many idle transactions are associated with each user.",
+      "escalate_if": "If you see excessive idle transactions from specific applications, escalate to the application's development team."
+    },
+    {
+      "step_number": 5,
+      "title": "Investigate Application Logs",
+      "description": "Check application logs for any errors or warnings that may indicate why transactions are incorrectly left open. This can provide context for the user or process causing issues.",
+      "commands": [
+        "grep 'ERROR\\|WARNING' /var/log/my_application.log"
+      ],
+      "expected_output": "You should find entries that correspond with the times of identified slow queries or idle transactions.",
+      "escalate_if": "If logs indicate issues but resolutions are unclear, escalate this to the engineering team."
+    },
+    {
+      "step_number": 6,
+      "title": "Optimize Slow Queries",
+      "description": "After identifying and analyzing slow queries, implement optimizations such as adding indexes, rewriting queries, or adjusting database settings. Focus on queries that frequently appear in pg_stat_activity as problematic.",
+      "commands": [
+        "psql -c \"CREATE INDEX idx_your_column ON your_table(your_column);\""
+      ],
+      "expected_output": "Queries should now execute faster, with reduced execution times visible in the pg_stat_activity.",
+      "escalate_if": "If changes do not result in performance improvements, escalate to the performance optimization specialist."
+    }
+  ]
+}

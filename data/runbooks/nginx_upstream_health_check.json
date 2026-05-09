@@ -1,0 +1,99 @@
+{
+  "service": "nginx",
+  "procedure": "upstream_health_check",
+  "description": "This runbook provides steps to troubleshoot and resolve issues with Nginx upstream health checks that are marking servers as down.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Nginx Configuration",
+      "description": "Review the Nginx configuration file to ensure that the upstream block and health check configurations are correctly defined. Misconfigurations can lead to upstream servers being marked as down when they are indeed healthy.",
+      "commands": [
+        "sudo nginx -t"
+      ],
+      "expected_output": "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful",
+      "escalate_if": "The configuration test fails or shows errors"
+    },
+    {
+      "step_number": 2,
+      "title": "Check Upstream Server Health",
+      "description": "Manually test the health of the upstream servers defined in your configuration. This will help determine if the servers are reachable and responding as expected.",
+      "commands": [
+        "curl -I http://<upstream_server_address>:<port>"
+      ],
+      "expected_output": "HTTP/1.1 200 OK",
+      "escalate_if": "The upstream server does not respond or returns an error status"
+    },
+    {
+      "step_number": 3,
+      "title": "Verify Nginx Access Logs",
+      "description": "Review the Nginx access logs to find any error messages or repeated failure attempts for upstream requests. This can provide insight into why the upstream health checks are failing.",
+      "commands": [
+        "sudo tail -n 100 /var/log/nginx/access.log"
+      ],
+      "expected_output": "Log entries showing successful requests with HTTP 200 status",
+      "escalate_if": "Log entries show frequent 4XX or 5XX status codes"
+    },
+    {
+      "step_number": 4,
+      "title": "Review Nginx Error Logs",
+      "description": "Inspect the Nginx error logs for any reported issues during health checks. This log can indicate misconfiguration or network-related issues causing upstream servers to fail health checks.",
+      "commands": [
+        "sudo tail -n 100 /var/log/nginx/error.log"
+      ],
+      "expected_output": "No critical errors related to upstream health checks are logged",
+      "escalate_if": "There are error messages that point to upstream issues or misconfiguration"
+    },
+    {
+      "step_number": 5,
+      "title": "Test Network Connectivity",
+      "description": "Ensure that Nginx has network connectivity to the upstream servers. Network issues can prevent Nginx from successfully reaching the upstream servers, marking them as down.",
+      "commands": [
+        "ping <upstream_server_address>",
+        "nc -zv <upstream_server_address> <port>"
+      ],
+      "expected_output": "Successful ping response and port open confirmation",
+      "escalate_if": "Ping fails or nc reports that the port is closed"
+    },
+    {
+      "step_number": 6,
+      "title": "Inspect Upstream Server Health",
+      "description": "Verify the health of the upstream servers outside of Nginx to ensure that they are functioning correctly. This may involve checking their application logs or using their dedicated health endpoints.",
+      "commands": [
+        "ssh <upstream_server_address> 'curl -I http://localhost:<port>'"
+      ],
+      "expected_output": "HTTP/1.1 200 OK",
+      "escalate_if": "The upstream server is not responding or shows an error"
+    },
+    {
+      "step_number": 7,
+      "title": "Check Firewall Rules",
+      "description": "Confirm that there are no firewall rules blocking traffic between Nginx and the upstream servers. Firewall issues can lead to connectivity problems, resulting in upstream failures.",
+      "commands": [
+        "sudo iptables -L",
+        "sudo ufw status"
+      ],
+      "expected_output": "No rules blocking required ports for communication",
+      "escalate_if": "Firewall rules are blocking traffic to/from the upstream servers"
+    },
+    {
+      "step_number": 8,
+      "title": "Reload Nginx",
+      "description": "After making any necessary changes, reload the Nginx configuration to apply updates. A reload will refresh health checks and can resolve issues if server statuses were incorrectly marked.",
+      "commands": [
+        "sudo systemctl reload nginx"
+      ],
+      "expected_output": "Reloading nginx.service results in no error messages",
+      "escalate_if": "The reload command fails with an error"
+    },
+    {
+      "step_number": 9,
+      "title": "Monitor Upstream Status",
+      "description": "After resolving the issues, monitor the status of the upstream servers for a period of time to ensure they remain healthy and are consistently responding to health checks.",
+      "commands": [
+        "sudo tail -f /var/log/nginx/access.log"
+      ],
+      "expected_output": "Consistent response codes of 200 from the upstream servers",
+      "escalate_if": "Repeated occurrences of upstream servers being marked down again"
+    }
+  ]
+}

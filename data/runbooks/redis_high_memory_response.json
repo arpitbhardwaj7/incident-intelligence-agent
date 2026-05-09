@@ -1,0 +1,89 @@
+{
+  "service": "redis",
+  "procedure": "high_memory_response",
+  "description": "This runbook outlines the steps to take when Redis memory usage exceeds the maxmemory threshold, leading to key evictions.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Monitor Redis Memory Usage",
+      "description": "Check the current memory usage of the Redis service to ascertain if it indeed exceeds 90% of the configured maxmemory. This is essential for validating the issue before taking any corrective actions.",
+      "commands": [
+        "redis-cli info memory"
+      ],
+      "expected_output": "memory usage > 90% of maxmemory limit",
+      "escalate_if": "Memory usage is not decreasing or continues to rise despite corrective actions."
+    },
+    {
+      "step_number": 2,
+      "title": "Review Maxmemory Setting",
+      "description": "Inspect and confirm the configured maxmemory setting for Redis. Adjusting this value may be necessary if it is too low for the workload being experienced. Validate using the current configuration to ensure it is aligned with capacity planning.",
+      "commands": [
+        "redis-cli config get maxmemory"
+      ],
+      "expected_output": "Correct maxmemory value is displayed.",
+      "escalate_if": "Maxmemory value is lower than expected based on application needs."
+    },
+    {
+      "step_number": 3,
+      "title": "Evaluate Eviction Policy",
+      "description": "Check the current eviction policy configured in Redis to determine how keys are being removed when the memory limit is exceeded. Based on this, decide if a different policy could mitigate data loss while maintaining performance.",
+      "commands": [
+        "redis-cli config get maxmemory-policy"
+      ],
+      "expected_output": "Eviction policy is displayed correctly (e.g., allkeys-lru).",
+      "escalate_if": "Policy is not suitable or is leading to unacceptable data evictions."
+    },
+    {
+      "step_number": 4,
+      "title": "Identify Memory-Intensive Keys",
+      "description": "Use the Redis command to find the largest keys consuming memory in the database. This helps identify potential candidates for removal or optimization efforts.",
+      "commands": [
+        "redis-cli --bigkeys"
+      ],
+      "expected_output": "List of large keys along with their memory consumption.",
+      "escalate_if": "The command fails to produce any results or errors are returned."
+    },
+    {
+      "step_number": 5,
+      "title": "Consider Key Expiration",
+      "description": "Review the current expiration settings for keys. Implementing or adjusting TTLs (time-to-live) on infrequently used keys can legally reduce memory consumption and prevent eviction while improving performance.",
+      "commands": [
+        "redis-cli keys '*'",
+        "redis-cli ttl <key>"
+      ],
+      "expected_output": "Identified keys with no TTL are displayed.",
+      "escalate_if": "Key expiration adjustment does not reflect in memory usage within a reasonable timeframe."
+    },
+    {
+      "step_number": 6,
+      "title": "Remove Unused/Old Keys",
+      "description": "Manually remove keys that are no longer needed or have expired. This is a critical step to directly mitigate immediate memory pressure. Target keys identified in the previous step.",
+      "commands": [
+        "redis-cli del <key1>",
+        "redis-cli del <key2>"
+      ],
+      "expected_output": "Specified keys are deleted from Redis without error.",
+      "escalate_if": "Errors occur while attempting to delete keys."
+    },
+    {
+      "step_number": 7,
+      "title": "Optimize Data Handling in Application",
+      "description": "Review the application logic that interacts with Redis to ensure efficient data storage and retrieval. Optimizing how data is stored can considerably improve memory consumption.",
+      "commands": [
+        "Look for application code reviewing and optimizing direct Redis interactions."
+      ],
+      "expected_output": "Identification of potential code changes that can reduce memory usage.",
+      "escalate_if": "No optimizations can be easily identified or implemented."
+    },
+    {
+      "step_number": 8,
+      "title": "Scale Up Redis Infrastructure",
+      "description": "If the memory issue persists after the above steps, consider scaling up the Redis infrastructure by either increasing the maxmemory setting or adding more Redis instances to the cluster. This will distribute traffic and memory usage effectively.",
+      "commands": [
+        "If using Kubernetes, run 'kubectl scale statefulset <redis-statefulset-name> --replicas=<new-replica-count>'"
+      ],
+      "expected_output": "Redis servers are scaled up successfully.",
+      "escalate_if": "Scaling operations fail or infrastructure changes do not resolve memory issues."
+    }
+  ]
+}

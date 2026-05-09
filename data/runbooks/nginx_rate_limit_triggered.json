@@ -1,0 +1,81 @@
+{
+  "service": "nginx",
+  "procedure": "rate_limit_triggered",
+  "description": "This runbook outlines steps to troubleshoot and mitigate legitimate traffic being blocked by Nginx's rate limiting configuration.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Nginx Tuning Parameters",
+      "description": "Verify the configured rate limiting parameters in the Nginx configuration file. If the rate limits are too strict, they can block legitimate traffic, and adjustments need to be considered.",
+      "commands": [
+        "sudo cat /etc/nginx/nginx.conf | grep limit_req_zone"
+      ],
+      "expected_output": "The configured limit_req_zone directives with their respective parameters should be displayed.",
+      "escalate_if": "Rate limiting parameters do not appear in the configuration, indicating a misconfiguration."
+    },
+    {
+      "step_number": 2,
+      "title": "Analyze Current Traffic Patterns",
+      "description": "Utilize monitoring tools (e.g., Grafana, Prometheus) or check Nginx logs to identify legitimate traffic patterns and assess overload conditions causing rate limiting to trigger inaccurately.",
+      "commands": [
+        "cat /var/log/nginx/access.log | grep '403' | wc -l",
+        "sudo tail -n 100 /var/log/nginx/error.log"
+      ],
+      "expected_output": "A count of instances where legitimate users were blocked (403 errors) and any relevant error messages indicating why requests were dropped.",
+      "escalate_if": "The analysis shows a large number of legitimate traffic being denied without clear error messages."
+    },
+    {
+      "step_number": 3,
+      "title": "Increase Rate Limits Temporarily",
+      "description": "If legitimate traffic is being blocked, consider adjusting the rate limits temporarily in the Nginx configuration to allow for more concurrent requests, helping to ease traffic load.",
+      "commands": [
+        "sudo sed -i 's/zone=backend 10m;/zone=backend 20m;/' /etc/nginx/nginx.conf",
+        "sudo sed -i 's/limit_req zone=backend burst=5;/limit_req zone=backend burst=15;/' /etc/nginx/nginx.conf"
+      ],
+      "expected_output": "The Nginx configuration file should be updated with the new rate limits.",
+      "escalate_if": "Changes to the Nginx configuration fail to save or apply."
+    },
+    {
+      "step_number": 4,
+      "title": "Reload Nginx Configuration",
+      "description": "After modifying the configuration, reload Nginx to apply the new settings. A successful reload ensures that your changes take effect without dropping current connections.",
+      "commands": [
+        "sudo nginx -s reload"
+      ],
+      "expected_output": "No errors should be returned, and Nginx should be able to accept connections again.",
+      "escalate_if": "The reload command returns errors, preventing Nginx from starting correctly."
+    },
+    {
+      "step_number": 5,
+      "title": "Monitor Effective Rate Limits",
+      "description": "After reloading, monitor the traffic using Nginx's status module or logs to ensure that legitimate requests are being allowed and that overall traffic is manageable.",
+      "commands": [
+        "curl http://localhost/nginx_status",
+        "cat /var/log/nginx/access.log | grep '200 OK' | wc -l"
+      ],
+      "expected_output": "Active connection details and the number of successful requests should show an acceptable volume of traffic.",
+      "escalate_if": "The logs indicate continued blocking of legitimate requests."
+    },
+    {
+      "step_number": 6,
+      "title": "Review Performance Metrics",
+      "description": "Once adjustments are made, review performance metrics to ensure that the server is handling traffic efficiently. Use your monitoring tools to analyze CPU load, memory usage, and response times.",
+      "commands": [
+        "top -n 1 | grep nginx",
+        "sudo netstat -anp | grep nginx"
+      ],
+      "expected_output": "Resource usage should indicate that Nginx is performing well without excessive load.",
+      "escalate_if": "Metrics indicate that resource usage is still excessive, and further configuration changes are necessary."
+    },
+    {
+      "step_number": 7,
+      "title": "Document Changes",
+      "description": "Record all changes made to the Nginx configuration and any adjustments to rate limiting parameters for historical tracking and future references to avoid similar issues.",
+      "commands": [
+        "git commit -m 'Updated Nginx rate limit configuration to address legitimate traffic blocking.'"
+      ],
+      "expected_output": "Changes committed to the version control system successfully, ensuring a history of what was modified.",
+      "escalate_if": "Documentation fails to persist, making it difficult to track changes."
+    }
+  ]
+}

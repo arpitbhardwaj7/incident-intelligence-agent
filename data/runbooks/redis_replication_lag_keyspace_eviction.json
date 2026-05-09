@@ -1,0 +1,88 @@
+{
+  "service": "redis",
+  "procedure": "replication_lag_keyspace_eviction",
+  "description": "This runbook outlines procedures for addressing Redis replica lag greater than 30 seconds combined with keyspace eviction events.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Current Replica Lag",
+      "description": "Start by checking the current replication lag of the Redis replicas. Significant lag can indicate issues with the primary node or network problems. Use the `INFO` command to get detailed statistics.",
+      "commands": [
+        "redis-cli info replication"
+      ],
+      "expected_output": "The output should show `lag` values for replicas, with no values exceeding 30 seconds.",
+      "escalate_if": "Any replicas show a lag greater than 30 seconds."
+    },
+    {
+      "step_number": 2,
+      "title": "Check Keyspace Eviction Events",
+      "description": "Next, check for keyspace eviction events in Redis. Evictions occur when the instance runs out of memory, often linked to high load or misconfiguration. Use the `INFO` command to gather memory stats.",
+      "commands": [
+        "redis-cli info memory"
+      ],
+      "expected_output": "The output should show `evicted_keys` as 0 or a very low number for stable performance.",
+      "escalate_if": "Find that `evicted_keys` count is significantly high."
+    },
+    {
+      "step_number": 3,
+      "title": "Review Memory Configuration",
+      "description": "Evaluate the current memory configuration of the Redis server. If the memory limit is too low for your workload, it can lead to eviction. Check the `maxmemory` setting and ensure it's adequate for current demands.",
+      "commands": [
+        "redis-cli config get maxmemory"
+      ],
+      "expected_output": "The maxmemory setting should be sufficient based on existing workloads and historical memory usage trends.",
+      "escalate_if": "The `maxmemory` value is too low compared to application requirements."
+    },
+    {
+      "step_number": 4,
+      "title": "Analyze Current Load",
+      "description": "Investigate the current load on the Redis server. Use the `MONITOR` command to see real-time activity and identify any abnormal patterns. This will help in determining if the high load is causing the issues.",
+      "commands": [
+        "redis-cli monitor"
+      ],
+      "expected_output": "Identify any keys that have an unusually high rate of reads/writes or atypical commands that may lead to load spikes.",
+      "escalate_if": "Monitor shows excessive load or problematic keys exceeding thresholds."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Network Latency",
+      "description": "If the lag persists, examine the network connectivity between the primary and the replicas. High latency can be a root cause of lag. Tools like `ping` or `traceroute` can be helpful.",
+      "commands": [
+        "ping <primary-redis-ip>",
+        "traceroute <primary-redis-ip>"
+      ],
+      "expected_output": "Low latency and stable connections, with no packet loss when pinging the primary Redis instance.",
+      "escalate_if": "Ping or traceroute reveal high latency or packet loss."
+    },
+    {
+      "step_number": 6,
+      "title": "Restart Replica Redis Instances",
+      "description": "If the replica lag does not improve after addressing load and network issues, consider restarting the affected Redis replicas. This action can often resolve temporary issues causing lag.",
+      "commands": [
+        "kubectl rollout restart deployment redis-replica"
+      ],
+      "expected_output": "The Redis replica deployments are successfully restarted, and their lag should decrease to acceptable levels.",
+      "escalate_if": "Replicas do not recover to normal lag levels post-restart."
+    },
+    {
+      "step_number": 7,
+      "title": "Adjust Replication Strategy",
+      "description": "If eviction events and lag continue post-restart, consider adjusting your replication strategy or adding resources. Options include increasing replica instances or changing the replication mode.",
+      "commands": [
+        "# This may involve updates to deployment files in `k8s` or increasing server resources."
+      ],
+      "expected_output": "Changes are implemented, and performance metrics show improvement in lag and eviction rates.",
+      "escalate_if": "Performance does not stabilize after adjustments."
+    },
+    {
+      "step_number": 8,
+      "title": "Document Findings and Actions",
+      "description": "Finally, document any findings, actions taken, and resolutions in your operational logs. Ensuring this knowledge is shared can help prevent the same issues in the future.",
+      "commands": [
+        "echo 'Replication lag and eviction issues resolved on $(date)' >> /var/log/redis_runbook.log"
+      ],
+      "expected_output": "Log entry created detailing the action taken for future reference.",
+      "escalate_if": "Unable to create log entry due to permission issues."
+    }
+  ]
+}

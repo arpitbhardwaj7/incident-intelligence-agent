@@ -1,0 +1,91 @@
+{
+  "service": "nginx",
+  "procedure": "502_bad_gateway",
+  "description": "This runbook outlines the steps to diagnose and remediate 502 Bad Gateway errors in Nginx caused by upstream service connection failures.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Nginx Logs",
+      "description": "Start by checking the Nginx error logs to understand the cause of the 502 Bad Gateway error. The logs usually provide specific details about failed upstream connections or other relevant error messages.",
+      "commands": [
+        "tail -n 100 /var/log/nginx/error.log"
+      ],
+      "expected_output": "Log entries indicating upstream connection failure, timeouts, or other errors.",
+      "escalate_if": "Log entries do not show relevant errors or are missing."
+    },
+    {
+      "step_number": 2,
+      "title": "Validate Upstream Service Status",
+      "description": "Confirm that the upstream service Nginx is trying to connect to is active and healthy. This could involve checking the service directly or querying an orchestration system if applicable.",
+      "commands": [
+        "curl -I http://upstream_service:port/health"
+      ],
+      "expected_output": "HTTP response code 200 OK or similar indicating the upstream service is healthy.",
+      "escalate_if": "Upstream service is down or returns an error response."
+    },
+    {
+      "step_number": 3,
+      "title": "Inspect Upstream Service Configuration",
+      "description": "Review the upstream configuration in the Nginx configuration file to ensure that the settings are correct, including the server's IP address and port. Misconfigured upstream settings can lead to connection failures.",
+      "commands": [
+        "cat /etc/nginx/nginx.conf | grep 'upstream'"
+      ],
+      "expected_output": "Correctly configured server entries for the upstream services.",
+      "escalate_if": "Configuration does not match the actual upstream service settings."
+    },
+    {
+      "step_number": 4,
+      "title": "Test Connectivity to Upstream Service",
+      "description": "Use diagnostic tools to verify that Nginx can connect to the upstream service. This step checks network connectivity and service availability.",
+      "commands": [
+        "ping upstream_service",
+        "telnet upstream_service port"
+      ],
+      "expected_output": "Successful ping response and a connection established via telnet.",
+      "escalate_if": "Ping or telnet fails indicating network issues."
+    },
+    {
+      "step_number": 5,
+      "title": "Check for Resource Constraints",
+      "description": "Verify that the server running either Nginx or the upstream service is not running out of resources such as memory or CPU, which could lead to crashes and connection failures.",
+      "commands": [
+        "free -m",
+        "top -b -n 1"
+      ],
+      "expected_output": "Sufficient available memory and CPU resources not being maxed out.",
+      "escalate_if": "Server is out of memory or consistently high CPU usage observed."
+    },
+    {
+      "step_number": 6,
+      "title": "Review Firewall and Security Group Rules",
+      "description": "Inspect firewall rules and security groups to ensure that traffic is allowed between Nginx and the upstream service. Connectivity issues could originate from blocked ports.",
+      "commands": [
+        "iptables -L",
+        "aws ec2 describe-security-groups --group-ids <your_security_group_id>"
+      ],
+      "expected_output": "Rules allowing traffic flow between the services with no blocks on required ports.",
+      "escalate_if": "Blocked ports identified or configuration does not permit necessary traffic."
+    },
+    {
+      "step_number": 7,
+      "title": "Reload Nginx Configuration",
+      "description": "If any changes were made to the Nginx configuration or upstream services, reload the Nginx service to apply the new settings. This is crucial to ensure that Nginx can utilize the corrected configuration.",
+      "commands": [
+        "sudo systemctl reload nginx"
+      ],
+      "expected_output": "No errors during reload, and output says 'nginx.service is reloaded'.",
+      "escalate_if": "Reload fails or Nginx does not start without errors."
+    },
+    {
+      "step_number": 8,
+      "title": "Monitor Service Performance",
+      "description": "After making changes and reloading the service, monitor Nginx and upstream service performance to verify that the 502 errors have been resolved and stability is restored.",
+      "commands": [
+        "watch -n 5 'curl -I http://your_nginx_service/your_endpoint'",
+        "tail -f /var/log/nginx/access.log"
+      ],
+      "expected_output": "Consistent 200 OK responses from the monitored endpoint.",
+      "escalate_if": "502 errors persist after changes have been made."
+    }
+  ]
+}

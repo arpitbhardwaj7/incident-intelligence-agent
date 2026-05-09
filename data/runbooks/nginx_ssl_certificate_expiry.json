@@ -1,0 +1,77 @@
+{
+  "service": "nginx",
+  "procedure": "ssl_certificate_expiry",
+  "description": "This runbook outlines the steps to address an expired or about-to-expire SSL certificate for the Nginx server.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Certificate Expiry",
+      "description": "First, check the expiry date of the SSL certificate currently in use by Nginx. This can help us confirm whether the certificate has indeed expired or is about to expire within the next 30 days.",
+      "commands": [
+        "openssl x509 -in /etc/nginx/ssl/example.com.crt -noout -dates"
+      ],
+      "expected_output": "The output should include 'notAfter' followed by a date that indicates the certificate's expiry date.",
+      "escalate_if": "The command fails or does not return an expiry date."
+    },
+    {
+      "step_number": 2,
+      "title": "Generate a New Certificate",
+      "description": "If the certificate is expired or will expire within 30 days, generate a new SSL certificate. You can use Let's Encrypt or any other Certificate Authority (CA) as per your organization's policy.",
+      "commands": [
+        "sudo certbot certonly --nginx -d example.com -d www.example.com"
+      ],
+      "expected_output": "The command should return a success message indicating that the new certificates have been issued.",
+      "escalate_if": "The command fails, or it does not issue the new certificate successfully."
+    },
+    {
+      "step_number": 3,
+      "title": "Update Nginx Configuration",
+      "description": "Update the Nginx configuration to point to the newly issued SSL certificate and private key. Ensure that the paths specified in the config file match the new certificate's location.",
+      "commands": [
+        "sudo nano /etc/nginx/sites-available/default"
+      ],
+      "expected_output": "After editing, make sure ssl_certificate and ssl_certificate_key lines are correct.",
+      "escalate_if": "You are unable to access or edit the Nginx configuration file."
+    },
+    {
+      "step_number": 4,
+      "title": "Test Nginx Configuration",
+      "description": "Before reloading the Nginx service, test the configuration to ensure there are no syntax errors. This step is crucial to prevent service disruption.",
+      "commands": [
+        "sudo nginx -t"
+      ],
+      "expected_output": "The output should confirm that the configuration file is valid: 'successful configuration' or similar.",
+      "escalate_if": "The test fails, indicating configuration errors."
+    },
+    {
+      "step_number": 5,
+      "title": "Reload Nginx",
+      "description": "After confirming that the configuration is valid, reload the Nginx service to apply the changes. Reloading the service ensures that Nginx starts using the new SSL certificate without dropping connections.",
+      "commands": [
+        "sudo systemctl reload nginx"
+      ],
+      "expected_output": "The command should execute without errors, indicating that the service has reloaded successfully.",
+      "escalate_if": "The reload command fails or Nginx does not respond as expected afterward."
+    },
+    {
+      "step_number": 6,
+      "title": "Verify SSL Certificate",
+      "description": "After reloading, verify that the new SSL certificate is in use by checking it from a client/browser or via command line. This ensures that all steps were executed correctly.",
+      "commands": [
+        "echo | openssl s_client -connect example.com:443 | openssl x509 -noout -dates"
+      ],
+      "expected_output": "The output should show the new 'notAfter' date indicating the new expiry date of the SSL certificate.",
+      "escalate_if": "The output does not show the expected new expiry date, indicating an issue."
+    },
+    {
+      "step_number": 7,
+      "title": "Schedule Future Checks",
+      "description": "To avoid similar issues in the future, set up a monitoring or alerting system to notify about SSL certificate expiry at least 30 days in advance. This can be configured using cron jobs or a monitoring tool.",
+      "commands": [
+        "echo '0 0 * * * root /usr/bin/openssl x509 -checkend 2592000 -in /etc/nginx/ssl/example.com.crt || /usr/bin/certbot renew' | sudo tee -a /etc/crontab"
+      ],
+      "expected_output": "The cron job should be added successfully to the crontab, ensuring future checks are conducted.",
+      "escalate_if": "The command fails to add the cron job."
+    }
+  ]
+}

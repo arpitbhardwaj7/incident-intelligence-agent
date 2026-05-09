@@ -1,0 +1,85 @@
+{
+  "service": "redis",
+  "procedure": "connection_exhaustion",
+  "description": "This runbook outlines the steps to troubleshoot and resolve Redis connection exhaustion when the maxclients limit is reached, resulting in refused connections.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Redis Current Connections",
+      "description": "First, verify the current number of connections to Redis. This will help determine whether the maxclients limit is truly being reached. Use the command `redis-cli info clients` to gather this information.",
+      "commands": [
+        "redis-cli info clients"
+      ],
+      "expected_output": "Client count should be shown under 'connected_clients'.",
+      "escalate_if": "Connected clients are equal to or exceed the maxclients limit, indicating connection exhaustion."
+    },
+    {
+      "step_number": 2,
+      "title": "Verify Maxclients Configuration",
+      "description": "Next, confirm what the maxclients setting is configured to. This is essential to understanding your current limits and it can be located in the Redis config file or queried directly. Use `redis-cli config get maxclients` to see the setup.",
+      "commands": [
+        "redis-cli config get maxclients"
+      ],
+      "expected_output": "The output should include the current configured maxclients limit.",
+      "escalate_if": "The maxclients configuration is set to a very low value for your workload needs."
+    },
+    {
+      "step_number": 3,
+      "title": "Free Up Connections",
+      "description": "If the maxclients limit is being hit, identify and terminate any idle or unnecessary connections. This can be done by checking and disconnecting clients that are idle for too long using a combination of `redis-cli` commands to view clients and the `CLIENT KILL` command.",
+      "commands": [
+        "redis-cli client list",
+        "redis-cli client kill <client-id>"
+      ],
+      "expected_output": "Clients identified as idle should be successfully terminated, freeing up connections.",
+      "escalate_if": "The number of connections doesn't decrease after executing these commands."
+    },
+    {
+      "step_number": 4,
+      "title": "Monitor Resource Usage",
+      "description": "Before increasing the maxclients setting, it's important to look at your server resource usage (CPU, memory) to ensure the system can handle more connections. Use the command `free -m` for memory and `top` for CPU monitoring.",
+      "commands": [
+        "free -m",
+        "top -b -n 1"
+      ],
+      "expected_output": "System resource usage should be within acceptable limits (not near capacity).",
+      "escalate_if": "CPU or memory usage is critically high, indicating the server may not be able to handle additional connections."
+    },
+    {
+      "step_number": 5,
+      "title": "Adjust Maxclients Setting",
+      "description": "If resources allow, increase the maxclients setting to handle more connections. Update this in the Redis configuration file or via the CLI, with `redis-cli config set maxclients <new-value>`. However, ensure that the new value fits within system limits.",
+      "commands": [
+        "redis-cli config set maxclients 20000"
+      ],
+      "expected_output": "The command executes without error, and the maxclients setting will be preserved.",
+      "escalate_if": "The maxclients setting cannot be changed or persists an error."
+    },
+    {
+      "step_number": 6,
+      "title": "Monitor Post-Change Behavior",
+      "description": "After making changes to the maxclients, continue to monitor the connections and system performance. It's critical to ensure that your changes resolve the issue without introducing new bottlenecks.",
+      "commands": [
+        "redis-cli info clients"
+      ],
+      "expected_output": "The number of connected clients should remain below the new maxclients value with no refused connections.",
+      "escalate_if": "Connections continue to be refused or maxclients is hit again shortly after changes."
+    },
+    {
+      "step_number": 7,
+      "title": "Evaluate Application Connection Pooling",
+      "description": "As a preventative measure, review the application design to ensure effective connection pooling is in place. This will help limit the unnecessary creation of connections to Redis, thus preventing future exhaustion.",
+      "commands": [],
+      "expected_output": "Application architecture supports efficient connection reuse without generating excess connections.",
+      "escalate_if": "The application continues to lead to high connection counts despite optimizations."
+    },
+    {
+      "step_number": 8,
+      "title": "Conduct Post-Incident Review",
+      "description": "Finally, conduct a post-incident review to document what occurred, the steps taken, and how to avoid similar issues in the future. This should be done with all relevant stakeholders for continuous improvement.",
+      "commands": [],
+      "expected_output": "A post-incident report is compiled and shared with teams, noting insights and recommendations.",
+      "escalate_if": "The review fails to occur or lacks actionable insights."
+    }
+  ]
+}

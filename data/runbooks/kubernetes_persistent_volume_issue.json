@@ -1,0 +1,88 @@
+{
+  "service": "kubernetes",
+  "procedure": "persistent_volume_issue",
+  "description": "This runbook provides steps to troubleshoot and resolve issues with PersistentVolumeClaims (PVCs) that are stuck in Pending or pods failing to mount PersistentVolumes (PVs).",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check PVC Status",
+      "description": "Start by checking the status of the PersistentVolumeClaim (PVC) that is stuck in Pending. This can reveal if there are any existing issues preventing the PVC from binding to a PersistentVolume.",
+      "commands": [
+        "kubectl get pvc <pvc_name> -n <namespace>"
+      ],
+      "expected_output": "The PVC should show a status of 'Bound' if it is successfully bound to a PV.",
+      "escalate_if": "The PVC remains in 'Pending' status."
+    },
+    {
+      "step_number": 2,
+      "title": "Describe PVC",
+      "description": "Use the describe command on the PVC to get detailed information about the binding process. This includes events that can show errors or reasons why the PVC is not bound.",
+      "commands": [
+        "kubectl describe pvc <pvc_name> -n <namespace>"
+      ],
+      "expected_output": "Look for messages that indicate why the PVC is still pending, such as 'no matching volume found'.",
+      "escalate_if": "No error messages are apparent, yet the PVC is still in Pending."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Available PVs",
+      "description": "Check the available PersistentVolumes (PVs) to ensure that there are suitable volumes that match the PVC's requirements. Look for storage class, size, and access modes compatibility.",
+      "commands": [
+        "kubectl get pv"
+      ],
+      "expected_output": "You should see one or more PVs that are 'Available' and match the PVC's requirements.",
+      "escalate_if": "No available PVs match the claims specified in the PVC."
+    },
+    {
+      "step_number": 4,
+      "title": "Inspect PVC and PV Specifications",
+      "description": "Review the specifications of both the PVC and the PV to check for matching criteria such as storage class, size, and access modes. Any mismatch can lead to binding issues.",
+      "commands": [
+        "kubectl get pvc <pvc_name> -n <namespace> -o yaml",
+        "kubectl get pv <pv_name> -o yaml"
+      ],
+      "expected_output": "The storage class, access modes, and size should match between the PVC and the selected PV.",
+      "escalate_if": "There is a discrepancy in specifications that cannot be resolved."
+    },
+    {
+      "step_number": 5,
+      "title": "Review Storage Class Status",
+      "description": "If a storage class is being used, check its status to ensure that it is configured correctly and not experiencing issues. Sometimes storage provisioners can fail silently.",
+      "commands": [
+        "kubectl get sc"
+      ],
+      "expected_output": "The output should show that the storage class is available, and its provisioner is working correctly.",
+      "escalate_if": "The storage class appears to be misconfigured or unavailable."
+    },
+    {
+      "step_number": 6,
+      "title": "Check Event Logs",
+      "description": "Examine the event logs for both the PVC and PV to find any warnings or errors that provide additional insights into the issue. Sometimes events may also reveal problems with underlying infrastructure.",
+      "commands": [
+        "kubectl get events -n <namespace> --sort-by='.metadata.creationTimestamp'"
+      ],
+      "expected_output": "Events should provide information on binding failures or other relevant warnings.",
+      "escalate_if": "No informative events are available or logs do not indicate the cause of the issue."
+    },
+    {
+      "step_number": 7,
+      "title": "Inspect Pod Configuration",
+      "description": "If a pod is failing to mount a PV, check the pod configuration to ensure it is correctly set up to request the PVC. Misconfigurations could lead to the pod not being able to access the volume.",
+      "commands": [
+        "kubectl get pod <pod_name> -n <namespace> -o yaml"
+      ],
+      "expected_output": "The pod specification should reference the correct PVC and ensure the volume mounts are configured properly.",
+      "escalate_if": "The pod configuration does not reference the PVC correctly."
+    },
+    {
+      "step_number": 8,
+      "title": "Pod Error Diagnosis",
+      "description": "If the pod fails to start, check the error messages for the failed pod to understand why the mount is unsuccessful. This can provide clear indications of what is wrong.",
+      "commands": [
+        "kubectl describe pod <pod_name> -n <namespace>"
+      ],
+      "expected_output": "Any error messages regarding volume mounts should be diagnosed and resolved.",
+      "escalate_if": "Error messages are unclear or indicate a persistent mount issue."
+    }
+  ]
+}

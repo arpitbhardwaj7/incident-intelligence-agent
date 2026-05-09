@@ -1,0 +1,73 @@
+{
+  "service": "postgresql",
+  "procedure": "deadlock_investigation",
+  "description": "This runbook provides procedures for investigating deadlocks in PostgreSQL, including identifying culprits and suggesting corrective actions.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check for Deadlock Errors",
+      "description": "Examine PostgreSQL logs for deadlock errors. This is essential to verify that deadlocks are occurring, as understanding the symptoms will guide your investigation.",
+      "commands": [
+        "grep 'deadlock detected' /var/log/postgresql/postgresql-*.log"
+      ],
+      "expected_output": "Logs showing 'deadlock detected' messages, along with transaction IDs involved.",
+      "escalate_if": "No deadlock messages found, indicating logging misconfiguration."
+    },
+    {
+      "step_number": 2,
+      "title": "Identify Transactions Involved",
+      "description": "Retrieve the transaction details from PostgreSQL to understand which queries are causing the deadlocks. This can help in isolating the root cause of the deadlock scenario.",
+      "commands": [
+        "SELECT * FROM pg_locks WHERE NOT granted;"
+      ],
+      "expected_output": "List of locks held by transactions, indicating which queries are blocking others.",
+      "escalate_if": "No relevant lock information is returned."
+    },
+    {
+      "step_number": 3,
+      "title": "Analyze the Blocking Queries",
+      "description": "Examine the queries that are involved in the deadlock. Identifying patterns or resources that are frequently accessed can highlight problematic areas in application logic.",
+      "commands": [
+        "SELECT pid, query FROM pg_stat_activity WHERE pid IN (SELECT pid FROM pg_locks WHERE NOT granted);"
+      ],
+      "expected_output": "A list of blocking queries with their process IDs and corresponding SQL commands.",
+      "escalate_if": "Cannot identify any blocking queries or processes."
+    },
+    {
+      "step_number": 4,
+      "title": "Review Transaction Isolation Levels",
+      "description": "Investigate the transaction isolation levels used in the application. Lower isolation levels can reduce locking issues, while higher levels might cause unnecessary contention.",
+      "commands": [
+        "SHOW default_transaction_isolation;"
+      ],
+      "expected_output": "The default transaction isolation level; consider adjusting it if inappropriate.",
+      "escalate_if": "Transaction isolation level is not set, which can lead to unexpected deadlocks."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Application Logic",
+      "description": "Review how the application accesses and modifies data, especially in concurrent transactions. This includes analyzing the order of updates across different parts of the application.",
+      "commands": [],
+      "expected_output": "Detailed information on the transactional flow and confirmation that access patterns can be optimized.",
+      "escalate_if": "No documentation or understanding of how data is accessed in transactions."
+    },
+    {
+      "step_number": 6,
+      "title": "Modify Queries or Indexes",
+      "description": "Implement potential changes to the application queries or add appropriate indexes to reduce contention. This can involve restructuring queries to access rows in a consistent order to minimize deadlocks.",
+      "commands": [],
+      "expected_output": "Changelog of updates made, with queries optimized to prevent future deadlocks.",
+      "escalate_if": "Query modifications do not reduce the incidence of deadlocks."
+    },
+    {
+      "step_number": 7,
+      "title": "Monitor for Improvements",
+      "description": "After changes have been made, monitor the logs closely for deadlock occurrences. Continued problems might necessitate further investigation or more extensive application changes.",
+      "commands": [
+        "tail -f /var/log/postgresql/postgresql-*.log"
+      ],
+      "expected_output": "No new instances of 'deadlock detected' after changes, indicating successful mitigation.",
+      "escalate_if": "Persistent deadlock errors continue despite all optimizations."
+    }
+  ]
+}

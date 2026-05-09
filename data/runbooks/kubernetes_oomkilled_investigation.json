@@ -1,0 +1,85 @@
+{
+  "service": "kubernetes",
+  "procedure": "oomkilled_investigation",
+  "description": "This runbook outlines the steps to investigate a Kubernetes pod that was killed due to an Out Of Memory (OOM) condition.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Identify the OOMKilled Pod",
+      "description": "Start by identifying the specific pod that was killed due to an OOM condition. You can use Kubernetes commands to filter through the pods in the namespace associated with your service.",
+      "commands": [
+        "kubectl get pods --field-selector=status.phase=Failed --all-namespaces"
+      ],
+      "expected_output": "A list of pods in a failed state, including those terminated with the OOMKilled reason.",
+      "escalate_if": "No pods are listed despite the expected OOMKilled situation."
+    },
+    {
+      "step_number": 2,
+      "title": "Describe the Pod",
+      "description": "Once you have identified the OOMKilled pod, gather detailed information about it using the 'kubectl describe' command. This will provide insights into the pod's resource limits and the specific reason for termination.",
+      "commands": [
+        "kubectl describe pod <pod_name> -n <namespace>"
+      ],
+      "expected_output": "Detailed information about the pod, including memory limits, events, and the reason for termination listed as OOMKilled.",
+      "escalate_if": "The pod does not contain an OOMKilled reason in the events section."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Resource Limits",
+      "description": "Examine the resource requests and limits set for the pod. Often, OOMKilled scenarios arise when the memory limit is too low to handle the workload. Adjust these settings if necessary.",
+      "commands": [
+        "kubectl get pod <pod_name> -n <namespace> -o=jsonpath='{.spec.containers[*].resources}'"
+      ],
+      "expected_output": "Output showing the resource requests and limits, specifically the memory settings.",
+      "escalate_if": "The memory limit is not clearly defined or is set exceptionally low."
+    },
+    {
+      "step_number": 4,
+      "title": "Check Memory Usage",
+      "description": "Analyze the pod's memory usage history before it was killed. You can use tools like Prometheus or `kubectl top` commands to check the memory consumption pattern leading up to termination.",
+      "commands": [
+        "kubectl top pod <pod_name> -n <namespace>"
+      ],
+      "expected_output": "Current memory usage of the pod, ideally indicating usage spikes leading up to the OOMKilled event.",
+      "escalate_if": "No historical memory usage data can be gathered."
+    },
+    {
+      "step_number": 5,
+      "title": "Check Node Resource Metrics",
+      "description": "Assess the available resources on the node where the pod was running. It\u2019s crucial to confirm whether the node itself is experiencing memory pressure, which can lead to pod eviction.",
+      "commands": [
+        "kubectl describe node <node_name>"
+      ],
+      "expected_output": "Node details including memory allocation and usage, as well as resource pressure indicators.",
+      "escalate_if": "Node memory is shown as heavily utilized or under memory pressure."
+    },
+    {
+      "step_number": 6,
+      "title": "Modify Deployment Configuration",
+      "description": "Based on the insights gathered, consider adjusting the pod's deployment configuration. This might include increasing memory requests and limits or optimizing the application code to handle memory more effectively.",
+      "commands": [
+        "kubectl edit deployment <deployment_name> -n <namespace>"
+      ],
+      "expected_output": "Successful entry into the deployment editor; changes can be made to the memory allocation settings.",
+      "escalate_if": "Unable to edit the deployment or changes do not persist."
+    },
+    {
+      "step_number": 7,
+      "title": "Monitor Post-Fix Behavior",
+      "description": "After making changes, redeploy the application and closely monitor the memory usage and pod status. Keep an eye on application logs and system performance metrics.",
+      "commands": [
+        "kubectl get pods -n <namespace> -w"
+      ],
+      "expected_output": "Pod transitions to the Running state without further OOMKilled events; successful steady state achieved.",
+      "escalate_if": "Pod continues to exit with OOMKilled status."
+    },
+    {
+      "step_number": 8,
+      "title": "Document the Incident",
+      "description": "Finally, document the incident, including the investigation findings, actions taken, and changes made to prevent future occurrences. This is crucial for knowledge sharing and to improve future response times.",
+      "commands": [],
+      "expected_output": "A completed report detailing the incident, findings, actions taken, and recommendations for future prevention.",
+      "escalate_if": "Documentation lacks sufficient detail or clarity for future reference."
+    }
+  ]
+}

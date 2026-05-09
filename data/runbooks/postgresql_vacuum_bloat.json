@@ -1,0 +1,68 @@
+{
+  "service": "postgresql",
+  "procedure": "vacuum_bloat",
+  "description": "This runbook provides a step-by-step guide to manage PostgreSQL table bloat when autovacuum is not keeping up and dead tuple accumulation is observed.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Identify Bloating Tables",
+      "description": "First, determine which tables are experiencing bloat by checking the size and dead tuple count. This allows you to target specific tables that need vacuuming. Execute the following SQL to gather relevant table statistics.",
+      "commands": [
+        "psql -c \"SELECT relname AS table_name, n_live_tup AS live_tuples, n_dead_tup AS dead_tuples, pg_total_relation_size(relid) AS total_size FROM pg_stat_all_tables WHERE n_dead_tup > 0 ORDER BY n_dead_tup DESC;\""
+      ],
+      "expected_output": "A list of tables with their live and dead tuple counts along with total size, indicating which tables may need vacuuming.",
+      "escalate_if": "No tables are shown with dead tuples despite expecting some."
+    },
+    {
+      "step_number": 2,
+      "title": "Check Autovacuum Configuration",
+      "description": "Review the configuration settings for autovacuum to ensure they are optimal for your workload. If the thresholds are set too high, autovacuum won't trigger in time, leading to excessive dead tuples.",
+      "commands": [
+        "psql -c \"SHOW autovacuum_vacuum_threshold;\"",
+        "psql -c \"SHOW autovacuum_vacuum_scale_factor;\""
+      ],
+      "expected_output": "The current settings for autovacuum thresholds are displayed, allowing for adjustment if they are too lenient.",
+      "escalate_if": "Settings are significantly higher than expected default values."
+    },
+    {
+      "step_number": 3,
+      "title": "Run Manual VACUUM",
+      "description": "When bloat has been identified and autovacuum is insufficient, manually run the VACUUM command on the identified tables. This action will clean up dead tuples and reclaim space in the tables.",
+      "commands": [
+        "psql -c \"VACUUM (VERBOSE, ANALYZE) your_table_name;\""
+      ],
+      "expected_output": "The VACUUM command successfully completes, indicating the number of dead tuples removed and space reclaimed.",
+      "escalate_if": "The VACUUM command fails to complete successfully."
+    },
+    {
+      "step_number": 4,
+      "title": "Monitor Progress",
+      "description": "After running the VACUUM command, monitor the progress by running a query to check the state of the table's dead tuples again. This ensures that the manual vacuuming has had the intended effect.",
+      "commands": [
+        "psql -c \"SELECT relname AS table_name, n_dead_tup FROM pg_stat_all_tables WHERE relname = 'your_table_name';\""
+      ],
+      "expected_output": "The dead tuple count for 'your_table_name' should decrease compared to the previous count.",
+      "escalate_if": "Dead tuples remain unchanged or decrease by an insufficient amount."
+    },
+    {
+      "step_number": 5,
+      "title": "Adjust Autovacuum Settings",
+      "description": "If manual vacuuming is needed frequently, consider adjusting the autovacuum settings based on the findings from previous steps. Increasing frequency or lowering thresholds can help improve maintenance.",
+      "commands": [
+        "psql -c \"ALTER SYSTEM SET autovacuum_vacuum_threshold = new_value;\"",
+        "psql -c \"ALTER SYSTEM SET autovacuum_vacuum_scale_factor = new_value;\"",
+        "pg_reload_conf"
+      ],
+      "expected_output": "The system alters and reloads with the new autovacuum settings applied.",
+      "escalate_if": "The ALTER SYSTEM command fails or does not seem to apply settings as expected."
+    },
+    {
+      "step_number": 6,
+      "title": "Document Changes",
+      "description": "Finally, document the changes made and the bloat issues encountered in your incident tracking system. This includes the tables vacuumed, the configuration changes, and any follow-up actions required.",
+      "commands": [],
+      "expected_output": "A complete record of the steps taken is logged in your incident tracking system.",
+      "escalate_if": "Documentation is incomplete or the changes are not recorded adequately."
+    }
+  ]
+}

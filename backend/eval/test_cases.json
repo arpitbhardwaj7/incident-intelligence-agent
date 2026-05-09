@@ -1,0 +1,182 @@
+[
+  {
+    "id": "tc_001",
+    "alert_text": "Redis on payments-service: used_memory 14.2GB / maxmemory 15GB (94.7%). Evicted keys: 42000 in last 5m. Latency p99 increased from 2ms to 180ms.",
+    "expected_service": "redis",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "memory_exhaustion",
+    "expected_runbook_section": "high memory response",
+    "relevant_postmortem_keywords": ["evict", "memory", "maxmem", "OOM", "redis"]
+  },
+  {
+    "id": "tc_002",
+    "alert_text": "PostgreSQL replica lag on orders-db has exceeded 5 minutes. Primary at 98% CPU. Slow query log showing 400ms+ queries on transactions table. Connection pool at 95/100.",
+    "expected_service": "postgresql",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "replication_lag",
+    "expected_runbook_section": "replication lag",
+    "relevant_postmortem_keywords": ["replica", "lag", "replication", "WAL", "postgres"]
+  },
+  {
+    "id": "tc_003",
+    "alert_text": "Kubernetes pod payments-api-7d9f8b in namespace production: CrashLoopBackOff. OOMKilled 3 times in last 10 minutes. Last exit code: 137. Memory limit: 512Mi.",
+    "expected_service": "kubernetes",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "oomkilled",
+    "expected_runbook_section": "oomkilled investigation",
+    "relevant_postmortem_keywords": ["OOMKilled", "memory", "pod", "kubernetes", "limit"]
+  },
+  {
+    "id": "tc_004",
+    "alert_text": "Nginx upstream errors on api-gateway: 502 rate 12% (normal < 0.1%). upstream timed out (110: Connection timed out). Upstream payments-service returning errors.",
+    "expected_service": "nginx",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "502_bad_gateway",
+    "expected_runbook_section": "502 bad gateway",
+    "relevant_postmortem_keywords": ["502", "upstream", "nginx", "timeout", "gateway"]
+  },
+  {
+    "id": "tc_005",
+    "alert_text": "Redis SLOWLOG: 847 entries in last 60s. Top command: LRANGE key 0 -1 taking 2300ms. Redis CPU at 89%. Client connections: 4800/5000.",
+    "expected_service": "redis",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "slow_commands",
+    "expected_runbook_section": "slow query investigation",
+    "relevant_postmortem_keywords": ["slowlog", "LRANGE", "CPU", "latency", "redis"]
+  },
+  {
+    "id": "tc_006",
+    "alert_text": "PostgreSQL connection pool exhausted. pgbouncer: cl_waiting=127, pool_size=100. Error: remaining connection slots are reserved for non-replication superuser connections.",
+    "expected_service": "postgresql",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "connection_pool_exhaustion",
+    "expected_runbook_section": "connection pool exhaustion",
+    "relevant_postmortem_keywords": ["connection", "pool", "pgbouncer", "exhausted", "slot"]
+  },
+  {
+    "id": "tc_007",
+    "alert_text": "Kubernetes node ip-10-0-1-45 NotReady. kubelet not responding for 8 minutes. 12 pods evicted. Node memory pressure detected. Disk: 94% full.",
+    "expected_service": "kubernetes",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "node_not_ready",
+    "expected_runbook_section": "node not ready",
+    "relevant_postmortem_keywords": ["node", "NotReady", "kubelet", "evict", "pressure"]
+  },
+  {
+    "id": "tc_008",
+    "alert_text": "Nginx SSL certificate for api.payments.com expires in 3 days. Auto-renewal via certbot failed: ACME challenge timeout. Current cert: expires 2024-01-15.",
+    "expected_service": "nginx",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "ssl_expiry",
+    "expected_runbook_section": "ssl certificate expiry",
+    "relevant_postmortem_keywords": ["SSL", "certificate", "expir", "certbot", "ACME"]
+  },
+  {
+    "id": "tc_009",
+    "alert_text": "Redis Cluster: CLUSTERDOWN error. 3 primary nodes unreachable. Automatic failover initiated but replicas reporting insufficient voting quorum. Cluster epoch mismatch.",
+    "expected_service": "redis",
+    "expected_severity": "P0",
+    "expected_root_cause_category": "cluster_down",
+    "expected_runbook_section": "cluster failover",
+    "relevant_postmortem_keywords": ["cluster", "CLUSTERDOWN", "failover", "quorum", "redis"]
+  },
+  {
+    "id": "tc_010",
+    "alert_text": "PostgreSQL disk usage at 97% on /var/lib/postgresql. WAL files accumulating: 14GB. pg_wal directory: 18GB. autovacuum blocked by long-running transaction (pid 4821, running 6h).",
+    "expected_service": "postgresql",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "disk_full",
+    "expected_runbook_section": "disk full",
+    "relevant_postmortem_keywords": ["disk", "WAL", "autovacuum", "bloat", "transaction"]
+  },
+  {
+    "id": "tc_011",
+    "alert_text": "Kubernetes HPA payments-api not scaling. Current replicas: 3, desired: 8. Metrics server returning 'unable to fetch metrics for pod'. custom.metrics.k8s.io/v1beta1 API not responding.",
+    "expected_service": "kubernetes",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "hpa_not_scaling",
+    "expected_runbook_section": "hpa not scaling",
+    "relevant_postmortem_keywords": ["HPA", "scale", "metrics", "replicas", "kubernetes"]
+  },
+  {
+    "id": "tc_012",
+    "alert_text": "Nginx rate limit zone 'api_limit' at 98% capacity. Requests being dropped at rate 340/s. Legitimate traffic from 203.0.113.0/24 subnet being rate limited. limit_req_zone buffer full.",
+    "expected_service": "nginx",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "rate_limit_triggered",
+    "expected_runbook_section": "rate limit triggered",
+    "relevant_postmortem_keywords": ["rate limit", "limit_req", "nginx", "dropped", "zone"]
+  },
+  {
+    "id": "tc_013",
+    "alert_text": "Redis maxclients limit reached (10000/10000). New connections being refused: ERR max number of clients reached. Connection leak detected in payments-worker pod.",
+    "expected_service": "redis",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "connection_limit",
+    "expected_runbook_section": "connection exhaustion",
+    "relevant_postmortem_keywords": ["maxclients", "connection", "refused", "leak", "redis"]
+  },
+  {
+    "id": "tc_014",
+    "alert_text": "PostgreSQL deadlock detected: 42 deadlocks in last 5 minutes. Transactions on orders table blocking each other. pg_locks showing 89 waiting queries. Application throwing TransactionRollbackError.",
+    "expected_service": "postgresql",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "deadlock_spike",
+    "expected_runbook_section": "deadlock investigation",
+    "relevant_postmortem_keywords": ["deadlock", "lock", "transaction", "rollback", "postgres"]
+  },
+  {
+    "id": "tc_015",
+    "alert_text": "Kubernetes PersistentVolumeClaim data-postgres-0 stuck in Pending state for 15 minutes. StorageClass gp2 provisioner timeout. Node affinity rules conflicting with available AZs.",
+    "expected_service": "kubernetes",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "persistent_volume_issue",
+    "expected_runbook_section": "persistent volume issue",
+    "relevant_postmortem_keywords": ["PVC", "PersistentVolume", "Pending", "StorageClass", "kubernetes"]
+  },
+  {
+    "id": "tc_016",
+    "alert_text": "Nginx upstream health checks failing for 4/5 backends in upstream payments_pool. passive health check threshold exceeded. Returning 503 to 95% of requests.",
+    "expected_service": "nginx",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "upstream_down",
+    "expected_runbook_section": "upstream health check",
+    "relevant_postmortem_keywords": ["upstream", "health check", "503", "backend", "nginx"]
+  },
+  {
+    "id": "tc_017",
+    "alert_text": "PostgreSQL autovacuum unable to keep up. Dead tuple count: 48M on orders table. Table bloat: 340%. Queries degrading: SELECT now taking 8s instead of 50ms. pg_stat_user_tables showing n_dead_tup spike.",
+    "expected_service": "postgresql",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "vacuum_bloat",
+    "expected_runbook_section": "vacuum bloat",
+    "relevant_postmortem_keywords": ["vacuum", "bloat", "dead tuple", "autovacuum", "postgres"]
+  },
+  {
+    "id": "tc_018",
+    "alert_text": "Kubernetes pod orders-api-deployment CrashLoopBackOff. Back-off 5m0s restarting. Logs: panic: runtime error: invalid memory address. Exit code 2. ImagePullBackOff resolved 20 minutes ago.",
+    "expected_service": "kubernetes",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "crashloopbackoff",
+    "expected_runbook_section": "pod crashloopbackoff",
+    "relevant_postmortem_keywords": ["CrashLoopBackOff", "crash", "pod", "restart", "kubernetes"]
+  },
+  {
+    "id": "tc_019",
+    "alert_text": "Redis replication lag: replica redis-replica-1 lag 47 seconds. Master write rate 25k ops/s. Replica buffer overflow: client-output-buffer-limit exceeded. Replica connection reset by master.",
+    "expected_service": "redis",
+    "expected_severity": "P2",
+    "expected_root_cause_category": "replication_lag_keyspace_eviction",
+    "expected_runbook_section": "replication lag keyspace eviction",
+    "relevant_postmortem_keywords": ["replication", "lag", "replica", "buffer", "redis"]
+  },
+  {
+    "id": "tc_020",
+    "alert_text": "Nginx p99 upstream response time 2340ms (SLA: 500ms). Upstream payments-service /api/checkout endpoint slow. Connection pool keepalive exhausted. Worker processes at 98% CPU.",
+    "expected_service": "nginx",
+    "expected_severity": "P1",
+    "expected_root_cause_category": "high_latency",
+    "expected_runbook_section": "high latency investigation",
+    "relevant_postmortem_keywords": ["latency", "p99", "upstream", "slow", "nginx"]
+  }
+]

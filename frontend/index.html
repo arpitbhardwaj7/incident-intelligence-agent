@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Incident Intelligence Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="header">
+    <canvas id="particleCanvas"></canvas>
+    <div class="header-inner">
+      <span class="logo">⚡ Incident Intelligence Agent</span>
+      <div class="health-status">
+        <span class="health-dot" id="healthDot"></span>
+        <span class="health-text" id="healthText">connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="metrics-strip">
+    <div class="metric-item">
+      <span class="metric-value" id="mSessions">—</span>
+      <span class="metric-label">Sessions Analyzed</span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-value" id="mConfidence">—</span>
+      <span class="metric-label">Avg Confidence</span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-value" id="mRunbooks">—</span>
+      <span class="metric-label">Runbooks Indexed</span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-value" id="mPostmortems">—</span>
+      <span class="metric-label">Postmortems Indexed</span>
+    </div>
+    <div class="metric-item">
+      <span class="metric-value" id="mAlerts">—</span>
+      <span class="metric-label">Alerts Indexed</span>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- ── Main panel ─────────────────────────────────────── -->
+    <main class="main-panel">
+
+      <!-- Alert input -->
+      <div class="card">
+        <div class="card-title">Submit Alert</div>
+        <textarea
+          id="alertInput"
+          class="alert-input"
+          rows="4"
+          placeholder="Paste your production alert text here… (Ctrl+Enter to analyse)"
+        ></textarea>
+
+        <div class="examples-label">Quick examples:</div>
+        <div class="examples">
+          <button class="example-btn" data-alert="Redis on payments-service: used_memory 14.2GB / maxmemory 15GB (94.7%). Evicted keys: 42000 in last 5m. Latency p99 increased from 2ms to 180ms.">Redis OOM</button>
+          <button class="example-btn" data-alert="PostgreSQL replica lag on orders-db has exceeded 5 minutes. Primary at 98% CPU. Slow query log showing 400ms+ queries on transactions table. Connection pool at 95/100.">PG Replica Lag</button>
+          <button class="example-btn" data-alert="Kubernetes pod payments-api-7d9f8b in namespace production: CrashLoopBackOff. OOMKilled 3 times in last 10 minutes. Last exit code: 137. Memory limit: 512Mi.">K8s CrashLoop</button>
+          <button class="example-btn" data-alert="Nginx upstream errors on api-gateway: 502 rate 12% (normal &lt; 0.1%). upstream timed out (110: Connection timed out) in upstream response. Upstream payments-service returning errors.">Nginx 502</button>
+        </div>
+
+        <div class="input-footer">
+          <button id="analyzeBtn" class="btn btn-primary">Analyse</button>
+          <span id="sessionLabel" class="session-label"></span>
+        </div>
+      </div>
+
+      <!-- Pipeline stepper (hidden until analysis starts) -->
+      <div class="card hidden" id="pipelineCard">
+        <div class="card-title">Pipeline Progress</div>
+        <div class="stepper" id="stepper"></div>
+        <div class="terminal-log hidden" id="terminalLog">
+          <div class="terminal-header">
+            <span class="terminal-dots">
+              <span style="background:#f85149"></span>
+              <span style="background:#d29922"></span>
+              <span style="background:#3fb950"></span>
+            </span>
+            <span class="terminal-title">agent.log</span>
+          </div>
+          <div class="terminal-body" id="terminalBody"></div>
+        </div>
+      </div>
+
+      <!-- Results (hidden until pipeline complete) -->
+      <div class="card hidden" id="resultsCard">
+        <div class="tabs" id="tabBar">
+          <button class="tab active" data-tab="rootCause">Root Cause</button>
+          <button class="tab" data-tab="remediation">Remediation</button>
+          <button class="tab" data-tab="incidents">Similar Incidents</button>
+          <button class="tab" data-tab="postmortem">Post-Mortem</button>
+        </div>
+        <div class="tab-content" id="tabContent"></div>
+        <div class="resolve-row">
+          <button id="resolveBtn" class="btn btn-secondary">
+            Mark Resolved → Generate Post-Mortem
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ── History sidebar ────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="card sidebar-card">
+        <div class="card-title">Session History</div>
+        <div id="historyList">
+          <p class="empty-state">No sessions yet.</p>
+        </div>
+      </div>
+    </aside>
+
+  </div><!-- /.layout -->
+
+  <script src="app.js"></script>
+</body>
+</html>

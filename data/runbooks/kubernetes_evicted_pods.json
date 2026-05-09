@@ -1,0 +1,88 @@
+{
+  "service": "kubernetes",
+  "procedure": "evicted_pods",
+  "description": "This runbook outlines the steps to diagnose and resolve issues related to Kubernetes pods being evicted due to node disk pressure or memory pressure.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Evicted Pods",
+      "description": "Identify the pods that have been evicted due to resource pressure. This will help in understanding the scope of the issue. Use the `kubectl get pods` command to list all pods and filter for the evicted ones.",
+      "commands": [
+        "kubectl get pods --all-namespaces --field-selector=status.phase==Failed"
+      ],
+      "expected_output": "A list of evicted pods, including their namespace and reason for eviction.",
+      "escalate_if": "No evicted pods are listed but you expect some."
+    },
+    {
+      "step_number": 2,
+      "title": "Describe Evicted Pods",
+      "description": "Obtain detailed information about the evicted pods to understand the reasons for eviction. Use `kubectl describe pod` on each evicted pod to examine events and resource usage.",
+      "commands": [
+        "kubectl describe pod <pod_name> -n <namespace>"
+      ],
+      "expected_output": "Detailed pod description with eviction reasons and events listed.",
+      "escalate_if": "The eviction reason does not correlate with known node issues."
+    },
+    {
+      "step_number": 3,
+      "title": "Check Node Resource Usage",
+      "description": "Inspect the resources used on the node where the evicted pods were running. High disk or memory usage could lead to pod eviction. Use the `kubectl top nodes` command to check node resource consumption.",
+      "commands": [
+        "kubectl top nodes"
+      ],
+      "expected_output": "Resource usage metrics including CPU and Memory for each node.",
+      "escalate_if": "The resource usage appears abnormally high without clear cause."
+    },
+    {
+      "step_number": 4,
+      "title": "Inspect Node Conditions",
+      "description": "Check the status conditions of the affected node(s) to find any specific pressure situations. Use the `kubectl describe node` command to get detailed information about node conditions.",
+      "commands": [
+        "kubectl describe node <node_name>"
+      ],
+      "expected_output": "Details about node status, including conditions like DiskPressure or MemoryPressure.",
+      "escalate_if": "No conditions are present but pod eviction is still ongoing."
+    },
+    {
+      "step_number": 5,
+      "title": "Clear Disk Space (if applicable)",
+      "description": "If disk pressure is identified as an issue, free up disk space on the affected node. This can involve cleaning up unused images, logs, or other temporary files.",
+      "commands": [
+        "ssh <node_name> 'docker system prune -af'",
+        "ssh <node_name> 'kubectl delete pod --force --grace-period=0 $(kubectl get pods --all-namespaces -o json | jq -r '.items[] | select(.status.containerStatuses[0].restartCount >= 5) | .metadata.name')'"
+      ],
+      "expected_output": "Disk space is recovered, and pods are no longer evicted.",
+      "escalate_if": "Disk space cannot be reduced or is still insufficient."
+    },
+    {
+      "step_number": 6,
+      "title": "Adjust Resource Requests and Limits",
+      "description": "If memory pressure is the cause, adjust the resource requests and limits for the applications. This helps provide the necessary resources to run reliably. Update the deployment configurations as required.",
+      "commands": [
+        "kubectl edit deployment <deployment_name> -n <namespace>"
+      ],
+      "expected_output": "Deployment is updated with appropriate resource requests and limits.",
+      "escalate_if": "Unable to edit deployments or changes do not take effect."
+    },
+    {
+      "step_number": 7,
+      "title": "Monitor Pods After Changes",
+      "description": "After addressing the issues, monitor the status of the pods to ensure they are starting successfully and not being evicted again. Use `kubectl get pods` to keep track of their states.",
+      "commands": [
+        "kubectl get pods -n <namespace>"
+      ],
+      "expected_output": "All pods are running without eviction statuses.",
+      "escalate_if": "Pods continue to be evicted after changes."
+    },
+    {
+      "step_number": 8,
+      "title": "Review Node Auto-scaling Configuration",
+      "description": "If pod evictions continue, consider whether the cluster is correctly set up for auto-scaling. Review the configurations to ensure that nodes can automatically scale based on resource usage.",
+      "commands": [
+        "kubectl get deployment <deployment_name> -n <namespace> -o yaml | grep -A 5 'autoscaling'"
+      ],
+      "expected_output": "Configuration details confirming that autoscaling is enabled and properly set.",
+      "escalate_if": "Autoscaling configuration is missing or improperly set."
+    }
+  ]
+}

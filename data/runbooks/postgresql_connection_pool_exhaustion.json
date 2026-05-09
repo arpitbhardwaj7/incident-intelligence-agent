@@ -1,0 +1,89 @@
+{
+  "service": "postgresql",
+  "procedure": "connection_pool_exhaustion",
+  "description": "This runbook outlines steps to diagnose and resolve connection pool exhaustion in PostgreSQL, specifically when PgBouncer or the PostgreSQL connection pool has reached its max_connections limit, causing new connections to queue.",
+  "steps": [
+    {
+      "step_number": 1,
+      "title": "Check Current Connection Usage",
+      "description": "First, assess the current connection usage to confirm that the max_connections limit is reached. This will help understand if the current load is normal or if there has been an unexpected spike in connection requests.",
+      "commands": [
+        "psql -c 'SELECT count(*) FROM pg_stat_activity;'"
+      ],
+      "expected_output": "A number that equals or exceeds the configured max_connections value.",
+      "escalate_if": "Current connections are significantly above the max limit."
+    },
+    {
+      "step_number": 2,
+      "title": "Review PgBouncer Connection Settings",
+      "description": "Check the configuration of PgBouncer to ensure it is set up correctly for your workload. If the values for the connection pool settings are too low, they could lead to exhaustion.",
+      "commands": [
+        "cat /etc/pgbouncer/pgbouncer.ini | grep max_client_conn",
+        "echo 'SHOW POOLS;' | psql -h localhost -p 6432"
+      ],
+      "expected_output": "Configuration values and current pool details revealing potential bottlenecks.",
+      "escalate_if": "PgBouncer settings appear incorrect or are not aligned with the application needs."
+    },
+    {
+      "step_number": 3,
+      "title": "Identify Long-Running Queries",
+      "description": "Long-running queries can exhaust connection pools by holding connections for extended periods. Identifying these should be a priority for remediation.",
+      "commands": [
+        "psql -c 'SELECT pid, query, state, backend_start FROM pg_stat_activity WHERE state != 'idle' ORDER BY backend_start ASC;'"
+      ],
+      "expected_output": "A list of active queries with their execution time, helping pinpoint any problematic queries.",
+      "escalate_if": "Queries are running for an unreasonable amount of time and are not being addressed."
+    },
+    {
+      "step_number": 4,
+      "title": "Increase max_connections (If Necessary)",
+      "description": "Evaluate if increasing max_connections is a viable solution. If the current limit is less than what the application requires, and resources allow, this change can provide immediate relief.",
+      "commands": [
+        "sudo nano /etc/postgresql/12/main/postgresql.conf",
+        "# Insert or modify max_connections = 200",
+        "sudo systemctl restart postgresql"
+      ],
+      "expected_output": "PostgreSQL starts without errors and the new max_connections value is applied.",
+      "escalate_if": "PostgreSQL fails to restart or the new value does not take effect."
+    },
+    {
+      "step_number": 5,
+      "title": "Implement Connection Pooling Best Practices",
+      "description": "Ensure that the application is configured to use connection pooling effectively. This includes using shorter-lived connections where possible. Your application might need tuning if it continually hits the connection limit.",
+      "commands": [],
+      "expected_output": "Application configuration is reviewed and updated to optimize connection usage.",
+      "escalate_if": "No changes can be made to the application configuration to improve connection management."
+    },
+    {
+      "step_number": 6,
+      "title": "Monitor and Set Alerts",
+      "description": "Set up monitoring and alerting on connection usage to ensure proactive management in the future. This involves adding metrics to your monitoring dashboards or alerts through your incident management systems.",
+      "commands": [
+        "curl -X POST -d '{\"alert\": \"Connection usage high\", \"threshold\": 90}' http://<your-monitoring-system>/alerts"
+      ],
+      "expected_output": "Monitoring configurations are updated and alerts are set to notify when connections are critically high.",
+      "escalate_if": "Monitoring tools are not receiving or responding to configuration updates."
+    },
+    {
+      "step_number": 7,
+      "title": "Review Application Logs",
+      "description": "Examine application logs to check for errors or warnings related to connection handling. This can offer insights into why the connection limits are being reached.",
+      "commands": [
+        "tail -n 100 /var/log/myapp/app.log | grep -i connection"
+      ],
+      "expected_output": "Logs reveal whether the application is encountering issues that lead to excessive connections.",
+      "escalate_if": "Necessary log information cannot be obtained or indicates unsolvable application issues."
+    },
+    {
+      "step_number": 8,
+      "title": "Evaluate Hardware Resources",
+      "description": "Inspect the server's hardware resources to see if CPU or memory constraints may be contributing to connection handling issues. If resources are inadequate, you may need to scale your infrastructure.",
+      "commands": [
+        "free -m",
+        "top -bn1 | grep Cpu"
+      ],
+      "expected_output": "Server resources are healthy and sufficient for the current workload.",
+      "escalate_if": "Resources are maxed out, requiring immediate horizontal or vertical scaling action."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies first (cache layer)
+COPY backend/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy source
+COPY backend/ /app/
+COPY frontend/ /frontend/
+# data/ is populated by ingestion scripts before docker build
+COPY data/ /data/
+
+# Ensure runtime directories exist
+RUN mkdir -p /chroma_db /data
+
+# Env defaults (overridden by docker-compose)
+ENV CHROMA_PERSIST_DIR=/chroma_db \
+    SQLITE_DB_PATH=/app/incidents.db \
+    BACKEND_HOST=0.0.0.0 \
+    BACKEND_PORT=8000
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
